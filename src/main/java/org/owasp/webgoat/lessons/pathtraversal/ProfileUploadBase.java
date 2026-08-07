@@ -49,6 +49,17 @@ public class ProfileUploadBase implements AssignmentEndpoint {
 
     try {
       var uploadedFile = new File(uploadDirectory, fullName);
+
+      // The file name is fully attacker controlled (request parameter or the multipart
+      // Content-Disposition filename), so resolve it and verify the result still lives inside the
+      // per-user upload directory before creating or writing anything (CWE-22).
+      if (!isContainedIn(uploadedFile, uploadDirectory)) {
+        return failed(this)
+            .feedback("path-traversal-profile-attempt")
+            .feedbackArgs(uploadDirectory.getCanonicalPath())
+            .build();
+      }
+
       uploadedFile.createNewFile();
       FileCopyUtils.copy(file.getBytes(), uploadedFile);
 
@@ -73,6 +84,15 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     }
     Files.createDirectories(uploadDirectory.toPath());
     return uploadDirectory;
+  }
+
+  /**
+   * Returns true only when {@code target}, once fully resolved (symlinks, {@code ..} and encoded
+   * variants included), is the base directory itself or lives underneath it.
+   */
+  protected static boolean isContainedIn(File target, File baseDirectory) throws IOException {
+    var base = baseDirectory.getCanonicalFile().toPath();
+    return target.getCanonicalFile().toPath().startsWith(base);
   }
 
   private boolean attemptWasMade(File expectedUploadDirectory, File uploadedFile)

@@ -77,6 +77,19 @@ public class ProfileZipSlip extends ProfileUploadBase {
       while (entries.hasMoreElements()) {
         ZipEntry e = entries.nextElement();
         File f = new File(tmpZipDirectory.toFile(), e.getName());
+
+        // Zip entry names are attacker controlled and may contain '../' segments. Resolve the
+        // target and skip any entry that would be written outside the extraction directory
+        // (zip slip, CWE-22).
+        if (!isContainedIn(f, tmpZipDirectory.toFile())) {
+          log.warn("Skipping zip entry outside of the extraction directory: {}", e.getName());
+          continue;
+        }
+        if (e.isDirectory()) {
+          Files.createDirectories(f.toPath());
+          continue;
+        }
+        Files.createDirectories(f.toPath().getParent());
         InputStream is = zip.getInputStream(e);
         Files.copy(is, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }
