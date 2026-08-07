@@ -65,21 +65,34 @@ public class CommentsCache {
    * progress etc). In real life the XmlMapper bean defined above will be used automatically and the
    * Comment class can be directly used in the controller method (instead of a String)
    */
-  protected Comment parseXml(String xml, boolean securityEnabled)
-      throws XMLStreamException, JAXBException {
+  protected Comment parseXml(String xml) throws XMLStreamException, JAXBException {
     var jc = JAXBContext.newInstance(Comment.class);
     var xif = XMLInputFactory.newInstance();
 
-    // TODO fix me disabled for now.
-    if (securityEnabled) {
-      xif.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, ""); // Compliant
-      xif.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, ""); // compliant
-    }
+    // Hardening is unconditional: refusing DTDs outright is the StAX equivalent of
+    // disallow-doctype-decl and stops external entity expansion (XXE, CWE-611) at the
+    // root. Any document carrying a DOCTYPE now fails to parse.
+    xif.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+    xif.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+    // Defence in depth: also refuse any external DTD/schema resolution. These JAXP 1.5
+    // properties are optional for a StAX implementation, so a factory that does not know
+    // them must not break parsing of legitimate comments -- the two properties above are
+    // mandatory and already close the hole on their own.
+    setPropertyIfSupported(xif, XMLConstants.ACCESS_EXTERNAL_DTD, "");
+    setPropertyIfSupported(xif, XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
 
     var xsr = xif.createXMLStreamReader(new StringReader(xml));
 
     var unmarshaller = jc.createUnmarshaller();
     return (Comment) unmarshaller.unmarshal(xsr);
+  }
+
+  private static void setPropertyIfSupported(XMLInputFactory xif, String name, Object value) {
+    try {
+      xif.setProperty(name, value);
+    } catch (IllegalArgumentException e) {
+      // property not recognised by this StAX implementation; SUPPORT_DTD=false already applies
+    }
   }
 
   public void addComment(Comment comment, WebGoatUser user, boolean visibleForAllUsers) {
