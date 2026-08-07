@@ -90,21 +90,20 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
   @GetMapping("/PathTraversal/random-picture")
   @ResponseBody
   public ResponseEntity<?> getProfilePicture(HttpServletRequest request) {
-    var queryParams = request.getQueryString();
-    if (queryParams != null && (queryParams.contains("..") || queryParams.contains("/"))) {
-      return ResponseEntity.badRequest()
-          .body("Illegal characters are not allowed in the query params");
-    }
     try {
       var id = request.getParameter("id");
       var catPicture =
           new File(catPicturesDirectory, (id == null ? RandomUtils.nextInt(1, 11) : id) + ".jpg");
 
-      if (catPicture.getName().toLowerCase().contains("path-traversal-secret.jpg")) {
-        return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType(MediaType.IMAGE_JPEG_VALUE))
-            .body(FileCopyUtils.copyToByteArray(catPicture));
+      // Inspecting the raw query string for ".." or "/" is unsound: the servlet container has
+      // already percent-decoded getParameter("id"), so "%2e%2e%2f" passes such a check and still
+      // resolves to "../". Resolve the file instead and require it to stay inside the cat pictures
+      // directory (CWE-22). No file gets an exemption from this check.
+      if (!isContainedInCatPictures(catPicture)) {
+        return ResponseEntity.badRequest()
+            .body("Illegal characters are not allowed in the query params");
       }
+
       if (catPicture.exists()) {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(MediaType.IMAGE_JPEG_VALUE))
@@ -121,5 +120,15 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
     }
 
     return ResponseEntity.badRequest().build();
+  }
+
+  /**
+   * Returns true only when the fully resolved picture is located inside the cat pictures directory.
+   */
+  private boolean isContainedInCatPictures(File picture) throws IOException {
+    return picture
+        .getCanonicalFile()
+        .toPath()
+        .startsWith(this.catPicturesDirectory.getCanonicalFile().toPath());
   }
 }
