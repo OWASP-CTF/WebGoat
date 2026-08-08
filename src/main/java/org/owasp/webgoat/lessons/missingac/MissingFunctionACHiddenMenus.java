@@ -28,6 +28,11 @@ public class MissingFunctionACHiddenMenus implements AssignmentEndpoint {
       produces = {"application/json"})
   @ResponseBody
   public AttackResult completed(String hiddenMenu1, String hiddenMenu2) {
+    // Fixed: Guard against null input and excessive length to prevent unexpected behavior
+    if (hiddenMenu1 == null || hiddenMenu2 == null
+        || hiddenMenu1.length() > 50 || hiddenMenu2.length() > 50) {
+      return failed(this).feedback("access-control.hidden-menus.failure").output("").build();
+    }
     if (hiddenMenu1.equals("Users") && hiddenMenu2.equals("Config")) {
       return success(this).output("").feedback("access-control.hidden-menus.success").build();
     }
