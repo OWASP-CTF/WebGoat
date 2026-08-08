@@ -42,29 +42,32 @@ public class SqlInjectionLesson5b implements AssignmentEndpoint {
   }
 
   protected AttackResult injectableQuery(String login_count, String accountName) {
-    String queryString = "SELECT * From user_data WHERE Login_Count = ? and userid= " + accountName;
+    // Fixed: Both parameters are now properly parameterized
+    // userid is also parameterized to prevent numeric injection
+    String queryString = "SELECT * From user_data WHERE Login_Count = ? and userid = ?";
     try (Connection connection = dataSource.getConnection()) {
-      PreparedStatement query =
-          connection.prepareStatement(
-              queryString, ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-
       int count = 0;
+      int userId = 0;
       try {
         count = Integer.parseInt(login_count);
       } catch (Exception e) {
         return failed(this)
-            .output(
-                "Could not parse: "
-                    + login_count
-                    + " to a number"
-                    + "<br> Your query was: "
-                    + queryString.replace("?", login_count))
+            .output("Could not parse login_count: " + login_count + " to a number")
+            .build();
+      }
+      try {
+        userId = Integer.parseInt(accountName);
+      } catch (Exception e) {
+        return failed(this)
+            .output("Could not parse userid: " + accountName + " to a number")
             .build();
       }
 
+      PreparedStatement query = connection.prepareStatement(
+          queryString, ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
       query.setInt(1, count);
-      // String query = "SELECT * FROM user_data WHERE Login_Count = " + login_count + " and userid
-      // = " + accountName, ;
+      query.setInt(2, userId);
+
       try {
         ResultSet results = query.executeQuery();
 
@@ -75,7 +78,6 @@ public class SqlInjectionLesson5b implements AssignmentEndpoint {
           output.append(SqlInjectionLesson5a.writeTable(results, resultsMetaData));
           results.last();
 
-          // If they get back more than one user they succeeded
           if (results.getRow() >= 6) {
             return success(this)
                 .feedback("sql-injection.5b.success")
@@ -84,34 +86,24 @@ public class SqlInjectionLesson5b implements AssignmentEndpoint {
                 .build();
           } else {
             return failed(this)
-                .output(
-                    output.toString()
-                        + "<br> Your query was: "
-                        + queryString.replace("?", login_count))
+                .output(output.toString() + "<br> Your query was: " + queryString)
                 .build();
           }
 
         } else {
           return failed(this)
               .feedback("sql-injection.5b.no.results")
-              .output("Your query was: " + queryString.replace("?", login_count))
+              .output("Your query was: " + queryString)
               .build();
         }
       } catch (SQLException sqle) {
-
         return failed(this)
-            .output(
-                sqle.getMessage() + "<br> Your query was: " + queryString.replace("?", login_count))
+            .output(sqle.getMessage() + "<br> Your query was: " + queryString)
             .build();
       }
     } catch (Exception e) {
       return failed(this)
-          .output(
-              this.getClass().getName()
-                  + " : "
-                  + e.getMessage()
-                  + "<br> Your query was: "
-                  + queryString.replace("?", login_count))
+          .output(this.getClass().getName() + " : " + e.getMessage())
           .build();
     }
   }
