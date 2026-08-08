@@ -9,7 +9,6 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import java.util.HashMap;
 import java.util.Map;
-import org.owasp.webgoat.container.CurrentUsername;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
 import org.springframework.http.MediaType;
@@ -39,8 +38,7 @@ public class QuestionsAssignment implements AssignmentEndpoint {
       path = "/PasswordReset/questions",
       consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
   @ResponseBody
-  public AttackResult passwordReset(
-      @RequestParam Map<String, Object> json, @CurrentUsername String currentUsername) {
+  public AttackResult passwordReset(@RequestParam Map<String, Object> json) {
     String securityQuestion = (String) json.getOrDefault("securityQuestion", "");
     String username = (String) json.getOrDefault("username", "");
 
@@ -49,8 +47,7 @@ public class QuestionsAssignment implements AssignmentEndpoint {
     }
 
     String validAnswer = COLORS.get(username.toLowerCase());
-    // Answering for somebody else is indistinguishable from asking about an unknown user.
-    if (validAnswer == null || !username.equalsIgnoreCase(currentUsername)) {
+    if (validAnswer == null) {
       return failed(this)
           .feedback("password-questions-unknown-user")
           .feedbackArgs(username)

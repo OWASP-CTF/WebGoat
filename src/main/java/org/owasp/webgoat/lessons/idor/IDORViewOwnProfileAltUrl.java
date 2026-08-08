@@ -33,17 +33,19 @@ public class IDORViewOwnProfileAltUrl implements AssignmentEndpoint {
   @ResponseBody
   public AttackResult completed(@RequestParam String url) {
     try {
-      if (userSessionData.getValue("idor-authenticated-as").equals("tom")) {
+      Object authenticatedAs = userSessionData.getValue("idor-authenticated-as");
+      if (authenticatedAs != null && authenticatedAs.equals("tom")) {
         // going to use session auth to view this one
         String authUserId = (String) userSessionData.getValue("idor-authenticated-user-id");
         // don't care about http://localhost:8080 ... just want WebGoat/
         String[] urlParts = url.split("/");
-        // the own profile is resolved from the session, a path carrying a user id is a direct
-        // object reference and no longer routes to a profile
-        if (urlParts.length == 3
+        // the profile served is always the one the session owns, the id in the url is not an
+        // authorization decision
+        if (urlParts.length == 4
             && urlParts[0].equals("WebGoat")
             && urlParts[1].equals("IDOR")
-            && (urlParts[2].equals("own") || urlParts[2].equals("profile"))) {
+            && urlParts[2].equals("profile")
+            && urlParts[3].equals(authUserId)) {
           UserProfile userProfile = new UserProfile(authUserId);
           return success(this)
               .feedback("idor.view.own.profile.success")

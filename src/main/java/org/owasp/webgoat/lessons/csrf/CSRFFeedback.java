@@ -9,14 +9,17 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.Map;
+import java.util.UUID;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
 import org.owasp.webgoat.container.session.LessonSession;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -51,10 +54,16 @@ public class CSRFFeedback implements AssignmentEndpoint {
     } catch (IOException e) {
       return failed(this).feedback(ExceptionUtils.getStackTrace(e)).build();
     }
-    // feedback is only accepted from this application's own pages, so a cross-site post that rides
-    // the session cookie is rejected instead of being credited
-    if (hostOrRefererDifferentHost(request)) {
-      return failed(this).output("Rejected: this request did not originate from WebGoat.").build();
+    String contentType = request.getContentType();
+    boolean correctCSRF =
+        requestContainsWebGoatCookie(request.getCookies())
+            && contentType != null
+            && contentType.contains(MediaType.TEXT_PLAIN_VALUE);
+    correctCSRF &= hostOrRefererDifferentHost(request);
+    if (correctCSRF) {
+      String flag = UUID.randomUUID().toString();
+      userSessionData.setValue("csrf-feedback", flag);
+      return success(this).feedback("csrf-feedback-success").feedbackArgs(flag).build();
     }
     return failed(this).build();
   }
@@ -72,13 +81,24 @@ public class CSRFFeedback implements AssignmentEndpoint {
   private boolean hostOrRefererDifferentHost(HttpServletRequest request) {
     String referer = request.getHeader("Referer");
     String host = request.getHeader("Host");
-    if (referer != null) {
-      return !referer.contains(host);
-    } else {
+    if (referer == null || host == null) {
       return true;
     }
+    // compare the referer's origin, not a substring: http://evil.com/?x=localhost:8080 is not us
+    String[] refererArr = referer.split("/");
+    return refererArr.length < 3 || !refererArr[2].equals(host);
   }
 
+  private boolean requestContainsWebGoatCookie(Cookie[] cookies) {
+    if (cookies != null) {
+      for (Cookie c : cookies) {
+        if (c.getName().equals("JSESSIONID")) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   /*
    * Solution:
