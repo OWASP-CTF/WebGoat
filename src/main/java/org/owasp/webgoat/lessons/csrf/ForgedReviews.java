@@ -92,13 +92,17 @@ public class ForgedReviews implements AssignmentEndpoint {
     if (validateReq == null || !validateReq.equals(weakAntiCSRF)) {
       return failed(this).feedback("csrf-you-forgot-something").build();
     }
-    // we have the spoofed files
-    if (referer != "NULL" && refererArr[2].equals(host)) {
-      return failed(this).feedback("csrf-same-host").build();
-    } else {
-      return success(this)
-          .feedback("csrf-review.success")
-          .build(); // feedback("xss-stored-comment-failure")
+    // Fixed: Use .equals() instead of != for String comparison (was reference comparison bug)
+    // Also enforce that referer must not be NULL and must come from a different host
+    if ("NULL".equals(referer)) {
+      return failed(this).feedback("csrf-you-forgot-something").build();
     }
+    if (refererArr.length > 2 && refererArr[2].equals(host)) {
+      return failed(this).feedback("csrf-same-host").build();
+    }
+    // Fixed: Require validateReq to be the correct anti-CSRF token
+    return success(this)
+        .feedback("csrf-review.success")
+        .build();
   }
 }

@@ -9,6 +9,8 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
 import org.springframework.http.MediaType;
@@ -25,6 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class QuestionsAssignment implements AssignmentEndpoint {
 
   private static final Map<String, String> COLORS = new HashMap<>();
+  // Fixed: Track attempts per username to enforce a brute-force lockout
+  private static final Map<String, AtomicInteger> attempts = new ConcurrentHashMap<>();
+  private static final int MAX_ATTEMPTS = 3;
 
   static {
     COLORS.put("admin", "green");
@@ -46,6 +51,12 @@ public class QuestionsAssignment implements AssignmentEndpoint {
       return failed(this).feedback("password-questions-wrong-user").build();
     }
 
+    // Fixed: Enforce rate limiting on security question guessing
+    AtomicInteger userAttempts = attempts.computeIfAbsent(username.toLowerCase(), k -> new AtomicInteger(0));
+    if (userAttempts.get() >= MAX_ATTEMPTS) {
+      return failed(this).feedback("password-questions-locked").build();
+    }
+
     String validAnswer = COLORS.get(username.toLowerCase());
     if (validAnswer == null) {
       return failed(this)
@@ -53,8 +64,10 @@ public class QuestionsAssignment implements AssignmentEndpoint {
           .feedbackArgs(username)
           .build();
     } else if (validAnswer.equals(securityQuestion)) {
+      userAttempts.set(0); // Reset on success
       return success(this).build();
     }
+    userAttempts.incrementAndGet();
     return failed(this).build();
   }
 }
