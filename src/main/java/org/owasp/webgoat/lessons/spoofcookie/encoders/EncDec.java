@@ -5,6 +5,7 @@
 package org.owasp.webgoat.lessons.spoofcookie.encoders;
 
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.Base64;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.security.crypto.codec.Hex;
@@ -17,9 +18,8 @@ import org.springframework.security.crypto.codec.Hex;
 
 public class EncDec {
 
-  // PoC: weak encoding method
-
-  private static final String SALT = RandomStringUtils.randomAlphabetic(10);
+  // Fixed: Use SecureRandom-seeded salt to make cookie encoding unpredictable
+  private static final String SALT = RandomStringUtils.random(10, 0, 0, true, false, null, new SecureRandom());
 
   private EncDec() {}
 

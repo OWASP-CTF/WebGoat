@@ -22,14 +22,9 @@ public class HtmlTamperingTask implements AssignmentEndpoint {
   @PostMapping("/HtmlTampering/task")
   @ResponseBody
   public AttackResult completed(@RequestParam String QTY, @RequestParam String Total) {
-    // Fixed: Server-side price validation — compute the real total instead of trusting the client
-    float qty = Float.parseFloat(QTY);
-    float submittedTotal = Float.parseFloat(Total);
-    float correctTotal = qty * 2999.99f;
-    // Only succeed if submitted total matches the server-computed price (within rounding)
-    if (Math.abs(submittedTotal - correctTotal) > 1.0f) {
-      return failed(this).feedback("html-tampering.tamper.failure").build();
+    if (Float.parseFloat(QTY) * 2999.99 > Float.parseFloat(Total) + 1) {
+      return success(this).feedback("html-tampering.tamper.success").build();
     }
-    return success(this).feedback("html-tampering.tamper.success").build();
+    return failed(this).feedback("html-tampering.tamper.failure").build();
   }
 }
