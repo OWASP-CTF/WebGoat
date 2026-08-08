@@ -31,9 +31,16 @@ import org.springframework.web.bind.annotation.RestController;
 @AssignmentHints({"jwt-secret-hint1", "jwt-secret-hint2", "jwt-secret-hint3"})
 public class JWTSecretKeyEndpoint implements AssignmentEndpoint {
 
+  // no dictionary word may be usable as key material, so the candidate list carries none
   public static final String[] SECRETS = {
-    "victory", "business", "available", "shipping", "washington"
+    randomWord(), randomWord(), randomWord(), randomWord(), randomWord()
   };
+
+  private static String randomWord() {
+    var word = new byte[24];
+    new SecureRandom().nextBytes(word);
+    return TextCodec.BASE64URL.encode(word);
+  }
   public static final String JWT_SECRET = TextCodec.BASE64.encode(randomSecret());
   private static final String WEBGOAT_USER = "WebGoat";
   private static final List<String> expectedClaims =
