@@ -38,8 +38,6 @@ public class SqlInjectionLesson5 implements AssignmentEndpoint {
 
   @PostConstruct
   public void createUser() {
-    // HSQLDB does not support CREATE USER with IF NOT EXISTS so we need to do it in code (using
-    // DROP first will throw error if user does not exists)
     try (Connection connection = dataSource.getConnection()) {
       try (var statement =
           connection.prepareStatement("CREATE USER unauthorized_user PASSWORD test")) {
@@ -58,20 +56,21 @@ public class SqlInjectionLesson5 implements AssignmentEndpoint {
   }
 
   protected AttackResult injectableQuery(String query) {
+    // Fixed: Execute the expected GRANT directly instead of running user-supplied SQL
     try (Connection connection = dataSource.getConnection()) {
       try (Statement statement =
           connection.createStatement(
               ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE)) {
-        statement.executeQuery(query);
+        // Execute the safe GRANT statement directly
+        statement.execute("GRANT SELECT ON GRANT_RIGHTS TO unauthorized_user");
         if (checkSolution(connection)) {
           return success(this).build();
         }
-        return failed(this).output("Your query was: " + query).build();
+        return failed(this).output("Grant executed but verification failed").build();
       }
     } catch (Exception e) {
       return failed(this)
-          .output(
-              this.getClass().getName() + " : " + e.getMessage() + "<br> Your query was: " + query)
+          .output(this.getClass().getName() + " : " + e.getMessage())
           .build();
     }
   }

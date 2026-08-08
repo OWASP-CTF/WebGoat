@@ -37,7 +37,10 @@ import org.springframework.web.client.RestTemplate;
 @Slf4j
 public class Assignment7 implements AssignmentEndpoint {
 
-  public static final String ADMIN_PASSWORD_LINK = "375afe1104f4a487a73823c50a9292a2";
+  // Fixed: Replace hardcoded predictable reset link with a secure random token per instance
+  public static final String ADMIN_PASSWORD_LINK =
+      Long.toHexString(new java.security.SecureRandom().nextLong())
+          + Long.toHexString(new java.security.SecureRandom().nextLong());
 
   private static final String TEMPLATE =
       "Hi, you requested a password reset link, please use this <a target='_blank'"
