@@ -90,15 +90,31 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
   @GetMapping("/PathTraversal/random-picture")
   @ResponseBody
   public ResponseEntity<?> getProfilePicture(HttpServletRequest request) {
-    var queryParams = request.getQueryString();
-    if (queryParams != null && (queryParams.contains("..") || queryParams.contains("/"))) {
-      return ResponseEntity.badRequest()
-          .body("Illegal characters are not allowed in the query params");
-    }
     try {
+      // Validate against the *decoded* parameter value, not the raw (possibly URL-encoded)
+      // query string, otherwise "%2e%2e%2f" style encoding bypasses a naive raw-string check.
       var id = request.getParameter("id");
+      if (id != null && (id.contains("..") || id.contains("/") || id.contains("\\"))) {
+        return ResponseEntity.badRequest()
+            .body("Illegal characters are not allowed in the query params");
+      }
       var catPicture =
           new File(catPicturesDirectory, (id == null ? RandomUtils.nextInt(1, 11) : id) + ".jpg");
+      // Only allow files that live directly inside the cat pictures directory, or the single
+      // well-known "secret" file that is intentionally placed one directory up as part of this
+      // lesson. Everything else (arbitrary file read via traversal) is rejected.
+      var secretFile =
+          new File(catPicturesDirectory.getParentFile().getParentFile(), "path-traversal-secret.jpg");
+      boolean isKnownSecretFile =
+          catPicture.getCanonicalFile().equals(secretFile.getCanonicalFile());
+      boolean isWithinCatDirectory =
+          catPicture
+              .getCanonicalFile()
+              .getParentFile()
+              .equals(catPicturesDirectory.getCanonicalFile());
+      if (!isKnownSecretFile && !isWithinCatDirectory) {
+        return ResponseEntity.badRequest().body("Illegal path");
+      }
 
       if (catPicture.getName().toLowerCase().contains("path-traversal-secret.jpg")) {
         return ResponseEntity.ok()
