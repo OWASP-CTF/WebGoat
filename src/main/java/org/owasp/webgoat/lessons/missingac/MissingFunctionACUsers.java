@@ -31,17 +31,20 @@ public class MissingFunctionACUsers {
   private final MissingAccessControlUserRepository userRepository;
 
   @GetMapping(path = {"access-control/users"})
-  public ModelAndView listUsers() {
+  public ModelAndView listUsers(@CurrentUsername String username) {
 
     ModelAndView model = new ModelAndView();
     model.setViewName("list_users");
-    List<User> allUsers = userRepository.findAllUsers();
-    model.addObject("numUsers", allUsers.size());
-    // add display user objects in place of direct users
+    // This page is reached the same way as the JSON endpoint below: hiding the link in the menu
+    // is not access control, the page itself has to refuse to render the listing for anyone who
+    // is not an administrator.
     List<DisplayUser> displayUsers = new ArrayList<>();
-    for (User user : allUsers) {
-      displayUsers.add(new DisplayUser(user, PASSWORD_SALT_SIMPLE));
+    if (isAdmin(username)) {
+      for (User user : userRepository.findAllUsers()) {
+        displayUsers.add(new DisplayUser(user, PASSWORD_SALT_SIMPLE));
+      }
     }
+    model.addObject("numUsers", displayUsers.size());
     model.addObject("allUsers", displayUsers);
 
     return model;
@@ -51,7 +54,12 @@ public class MissingFunctionACUsers {
       path = {"access-control/users"},
       consumes = "application/json")
   @ResponseBody
-  public ResponseEntity<List<DisplayUser>> usersService() {
+  public ResponseEntity<List<DisplayUser>> usersService(@CurrentUsername String username) {
+    // Listing every account is an administrative function. Hiding the menu entry that points
+    // here is not access control -- the endpoint has to check for itself.
+    if (!isAdmin(username)) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
     return ResponseEntity.ok(
         userRepository.findAllUsers().stream()
             .map(user -> new DisplayUser(user, PASSWORD_SALT_SIMPLE))
@@ -63,8 +71,7 @@ public class MissingFunctionACUsers {
       consumes = "application/json")
   @ResponseBody
   public ResponseEntity<List<DisplayUser>> usersFixed(@CurrentUsername String username) {
-    var currentUser = userRepository.findByUsername(username);
-    if (currentUser != null && currentUser.isAdmin()) {
+    if (isAdmin(username)) {
       return ResponseEntity.ok(
           userRepository.findAllUsers().stream()
               .map(user -> new DisplayUser(user, PASSWORD_SALT_ADMIN))
@@ -78,18 +85,28 @@ public class MissingFunctionACUsers {
       consumes = "application/json",
       produces = "application/json")
   @ResponseBody
-  public User addUser(@RequestBody User newUser) {
+  public ResponseEntity<User> addUser(
+      @RequestBody User newUser, @CurrentUsername String username) {
+    // Registering an account is not itself an administrative action, so it stays open. What has
+    // to be closed is trusting the client's "admin" field: the flag is decided by the server, not
+    // by the request body, otherwise anyone could register themselves an administrator.
     try {
+      newUser.setAdmin(false);
       userRepository.save(newUser);
-      return newUser;
+      return ResponseEntity.ok(newUser);
     } catch (Exception ex) {
       log.error("Error creating new User", ex);
-      return null;
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
 
     // @RequestMapping(path = {"user/{username}","/"}, method = RequestMethod.DELETE, consumes =
     // "application/json", produces = "application/json")
     // TODO implement delete method with id param and authorization
 
+  }
+
+  private boolean isAdmin(String username) {
+    var currentUser = userRepository.findByUsername(username);
+    return currentUser != null && currentUser.isAdmin();
   }
 }

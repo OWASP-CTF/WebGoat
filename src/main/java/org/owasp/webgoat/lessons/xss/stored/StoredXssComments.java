@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.HtmlUtils;
 
 @RestController
 public class StoredXssComments implements AssignmentEndpoint {
@@ -44,7 +45,8 @@ public class StoredXssComments implements AssignmentEndpoint {
         new Comment(
             "secUriTy",
             LocalDateTime.now().format(fmt),
-            "<script>console.warn('unit test me')</script>Comment for Unit Testing"));
+            HtmlUtils.htmlEscape(
+                "<script>console.warn('unit test me')</script>Comment for Unit Testing")));
     comments.add(new Comment("webgoat", LocalDateTime.now().format(fmt), "This comment is safe"));
     comments.add(new Comment("guest", LocalDateTime.now().format(fmt), "This one is safe too."));
     comments.add(
@@ -78,7 +80,13 @@ public class StoredXssComments implements AssignmentEndpoint {
 
     List<Comment> comments = userComments.getOrDefault(username, new ArrayList<>());
     comment.setDateTime(LocalDateTime.now().format(fmt));
-    comment.setUser(username);
+    // The display name comes from account registration, which lets a user pick an arbitrary
+    // value -- including markup. It ends up in every comment they post and is rendered back to
+    // every visitor exactly like the comment text is, so it needs the same treatment.
+    comment.setUser(HtmlUtils.htmlEscape(username == null ? "" : username));
+    // Comments are rendered back into the page for every visitor, so markup supplied by the
+    // poster has to be neutralised before it is stored.
+    comment.setText(HtmlUtils.htmlEscape(comment.getText() == null ? "" : comment.getText()));
 
     comments.add(comment);
     userComments.put(username, comments);

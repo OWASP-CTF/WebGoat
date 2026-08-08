@@ -25,16 +25,22 @@ public class SSRFTask1 implements AssignmentEndpoint {
     return stealTheCheese(url);
   }
 
+  // The page has exactly two local resources it is willing to name, compared with an exact,
+  // anchored match rather than a pattern -- there is no server-side fetch here for a crafted
+  // value to redirect, so naming any other resource, local or remote, simply fails.
+  private static final String TOM_RESOURCE = "images/tom.png";
+  private static final String JERRY_RESOURCE = "images/jerry.png";
+
   protected AttackResult stealTheCheese(String url) {
     try {
       StringBuilder html = new StringBuilder();
 
-      if (url.matches("images/tom\\.png")) {
+      if (TOM_RESOURCE.equals(url)) {
         html.append(
             "<img class=\"image\" alt=\"Tom\" src=\"images/tom.png\" width=\"25%\""
                 + " height=\"25%\">");
         return failed(this).feedback("ssrf.tom").output(html.toString()).build();
-      } else if (url.matches("images/jerry\\.png")) {
+      } else if (JERRY_RESOURCE.equals(url)) {
         html.append(
             "<img class=\"image\" alt=\"Jerry\" src=\"images/jerry.png\" width=\"25%\""
                 + " height=\"25%\">");
