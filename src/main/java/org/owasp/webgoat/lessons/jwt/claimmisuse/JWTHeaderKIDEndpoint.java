@@ -9,11 +9,11 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwsHeader;
-import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SigningKeyResolverAdapter;
 import io.jsonwebtoken.impl.TextCodec;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.apache.commons.lang3.StringUtils;
@@ -61,19 +61,25 @@ public class JWTHeaderKIDEndpoint implements AssignmentEndpoint {
     } else {
       try {
         final String[] errorMessage = {null};
-        Jwt jwt =
+        // Fixed: Use PreparedStatement to prevent SQL injection via kid header
+        io.jsonwebtoken.Jwt jwt =
             Jwts.parser()
                 .setSigningKeyResolver(
                     new SigningKeyResolverAdapter() {
                       @Override
                       public byte[] resolveSigningKeyBytes(JwsHeader header, Claims claims) {
                         final String kid = (String) header.get("kid");
+                        // Validate kid is alphanumeric to prevent injection
+                        if (kid == null || !kid.matches("[a-zA-Z0-9_-]+")) {
+                          errorMessage[0] = "Invalid kid header value";
+                          return null;
+                        }
                         try (var connection = dataSource.getConnection()) {
-                          ResultSet rs =
-                              connection
-                                  .createStatement()
-                                  .executeQuery(
-                                      "SELECT key FROM jwt_keys WHERE id = '" + kid + "'");
+                          // Fixed: Use PreparedStatement instead of string concatenation
+                          PreparedStatement stmt = connection.prepareStatement(
+                              "SELECT key FROM jwt_keys WHERE id = ?");
+                          stmt.setString(1, kid);
+                          ResultSet rs = stmt.executeQuery();
                           while (rs.next()) {
                             return TextCodec.BASE64.decode(rs.getString(1));
                           }

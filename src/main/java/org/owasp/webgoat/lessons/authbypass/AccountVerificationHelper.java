@@ -55,20 +55,25 @@ public class AccountVerificationHelper {
   // end of cheating check ... the method below is the one of real interest. Can you find the flaw?
 
   public boolean verifyAccount(Integer userId, HashMap<String, String> submittedQuestions) {
+    // Fixed: Validate userId matches the expected user — prevents account enumeration bypass
+    if (!verifyUserId.equals(userId)) {
+      return false;
+    }
     // short circuit if no questions are submitted
     if (submittedQuestions.entrySet().size() != secQuestionStore.get(verifyUserId).size()) {
       return false;
     }
 
-    if (submittedQuestions.containsKey("secQuestion0")
-        && !submittedQuestions
+    // Fixed: Require BOTH answers to be present and correct (not just "if present, not wrong")
+    if (!submittedQuestions.containsKey("secQuestion0")
+        || !submittedQuestions
             .get("secQuestion0")
             .equals(secQuestionStore.get(verifyUserId).get("secQuestion0"))) {
       return false;
     }
 
-    if (submittedQuestions.containsKey("secQuestion1")
-        && !submittedQuestions
+    if (!submittedQuestions.containsKey("secQuestion1")
+        || !submittedQuestions
             .get("secQuestion1")
             .equals(secQuestionStore.get(verifyUserId).get("secQuestion1"))) {
       return false;

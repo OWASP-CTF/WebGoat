@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -48,7 +49,16 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     File uploadDirectory = cleanupAndCreateDirectoryForUser(username);
 
     try {
-      var uploadedFile = new File(uploadDirectory, fullName);
+      // Fixed: Sanitize the filename to prevent path traversal
+      // Extract just the filename, strip any directory separators
+      String sanitizedName = new File(fullName).getName();
+      // Additional check: normalize and verify it stays within upload directory
+      Path targetPath = uploadDirectory.toPath().resolve(sanitizedName).normalize();
+      if (!targetPath.startsWith(uploadDirectory.toPath().normalize())) {
+        return failed(this).feedback("path-traversal-profile-attempt").build();
+      }
+
+      var uploadedFile = targetPath.toFile();
       uploadedFile.createNewFile();
       FileCopyUtils.copy(file.getBytes(), uploadedFile);
 
