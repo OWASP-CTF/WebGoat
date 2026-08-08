@@ -31,9 +31,16 @@ public class MissingFunctionACUsers {
   private final MissingAccessControlUserRepository userRepository;
 
   @GetMapping(path = {"access-control/users"})
-  public ModelAndView listUsers() {
+  public ModelAndView listUsers(@CurrentUsername String username) {
 
     ModelAndView model = new ModelAndView();
+    var currentUser = userRepository.findByUsername(username);
+    if (currentUser == null || !currentUser.isAdmin()) {
+      model.setViewName("list_users");
+      model.addObject("numUsers", 0);
+      model.addObject("allUsers", new ArrayList<DisplayUser>());
+      return model;
+    }
     model.setViewName("list_users");
     List<User> allUsers = userRepository.findAllUsers();
     model.addObject("numUsers", allUsers.size());
