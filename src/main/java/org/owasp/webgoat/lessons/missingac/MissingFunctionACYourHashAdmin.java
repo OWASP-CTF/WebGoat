@@ -44,7 +44,7 @@ public class MissingFunctionACYourHashAdmin implements AssignmentEndpoint {
 
     var user = userRepository.findByUsername("Jerry");
     var displayUser = new DisplayUser(user, PASSWORD_SALT_ADMIN);
-    if (userHash.equals(displayUser.getUserHash())) {
+    if (displayUser.getUserHash().equals(userHash)) {
       return success(this).feedback("access-control.hash.success").build();
     } else {
       return failed(this).feedback("access-control.hash.close").build();

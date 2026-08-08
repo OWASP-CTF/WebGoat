@@ -38,7 +38,7 @@ public class MissingFunctionACYourHash implements AssignmentEndpoint {
   public AttackResult simple(String userHash) {
     User user = userRepository.findByUsername("Jerry");
     DisplayUser displayUser = new DisplayUser(user, PASSWORD_SALT_SIMPLE);
-    if (userHash.equals(displayUser.getUserHash())) {
+    if (displayUser.getUserHash().equals(userHash)) {
       return success(this).feedback("access-control.hash.success").build();
     } else {
       return failed(this).build();
