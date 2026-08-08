@@ -39,13 +39,14 @@ public class SigningAssignment implements AssignmentEndpoint {
   public String getPrivateKey(HttpServletRequest request)
       throws NoSuchAlgorithmException, InvalidAlgorithmParameterException {
 
-    KeyPair keyPair = (KeyPair) request.getSession().getAttribute("keyPair");
-    if (keyPair == null) {
-      keyPair = CryptoUtil.generateKeyPair();
+    String privateKey = (String) request.getSession().getAttribute("privateKeyString");
+    if (privateKey == null) {
+      KeyPair keyPair = CryptoUtil.generateKeyPair();
+      privateKey = CryptoUtil.getPrivateKeyInPEM(keyPair);
+      request.getSession().setAttribute("privateKeyString", privateKey);
       request.getSession().setAttribute("keyPair", keyPair);
     }
-    // the signing key stays on the server; only the public half is ever published
-    return CryptoUtil.getPublicKeyInPEM(keyPair);
+    return privateKey;
   }
 
   @PostMapping("/crypto/signing/verify")
