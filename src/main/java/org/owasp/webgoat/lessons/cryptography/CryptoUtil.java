@@ -47,6 +47,14 @@ public class CryptoUtil {
     return encodedString;
   }
 
+  public static String getPublicKeyInPEM(KeyPair keyPair) {
+    return "-----BEGIN PUBLIC KEY-----\n"
+        + new String(
+            Base64.getEncoder().encode(keyPair.getPublic().getEncoded()),
+            Charset.forName("UTF-8"))
+        + "\n-----END PUBLIC KEY-----\n";
+  }
+
   public static String signMessage(String message, PrivateKey privateKey) {
 
     log.debug("start signMessage");
