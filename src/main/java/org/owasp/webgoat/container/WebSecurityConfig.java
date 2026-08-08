@@ -6,6 +6,8 @@ package org.owasp.webgoat.container;
 
 import lombok.AllArgsConstructor;
 import org.owasp.webgoat.container.users.UserService;
+import org.owasp.webgoat.security.CsrfCookieFilter;
+import org.owasp.webgoat.security.CsrfRequestMatchers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,8 +18,11 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.password.NoOpPasswordEncoder;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /** Security configuration for WebGoat. */
 @Configuration
@@ -29,6 +34,9 @@ public class WebSecurityConfig {
 
   @Bean
   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    var csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    csrfTokenRepository.setCookieCustomizer(cookie -> cookie.sameSite("Strict"));
+
     return http.authorizeHttpRequests(
             auth ->
                 auth.requestMatchers(
@@ -40,7 +48,8 @@ public class WebSecurityConfig {
                         "/plugins/**",
                         "/registration",
                         "/register.mvc",
-                        "/actuator/**")
+                        "/csrf/token",
+                        "/actuator/health")
                     .permitAll()
                     .anyRequest()
                     .authenticated())
@@ -57,9 +66,16 @@ public class WebSecurityConfig {
               oidc.defaultSuccessUrl("/login-oauth.mvc");
               oidc.loginPage("/login");
             })
+        .addFilterBefore(new CrossOriginLoginFilter(), UsernamePasswordAuthenticationFilter.class)
         .logout(logout -> logout.deleteCookies("JSESSIONID").invalidateHttpSession(true))
-        .csrf(csrf -> csrf.disable())
-        .headers(headers -> headers.disable())
+        .csrf(
+            csrf ->
+                csrf.csrfTokenRepository(csrfTokenRepository)
+                    .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                    .ignoringRequestMatchers(
+                        CsrfRequestMatchers.tokenlessApiAuthentication(
+                            "/login", "/register.mvc")))
+        .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
         .exceptionHandling(
             handling ->
                 handling.authenticationEntryPoint(new AjaxAuthenticationEntryPoint("/login")))
@@ -83,8 +99,4 @@ public class WebSecurityConfig {
     return authenticationConfiguration.getAuthenticationManager();
   }
 
-  @Bean
-  public NoOpPasswordEncoder passwordEncoder() {
-    return (NoOpPasswordEncoder) NoOpPasswordEncoder.getInstance();
-  }
 }
