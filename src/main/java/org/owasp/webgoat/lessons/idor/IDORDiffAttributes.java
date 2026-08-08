@@ -7,6 +7,9 @@ package org.owasp.webgoat.lessons.idor;
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -26,18 +29,18 @@ public class IDORDiffAttributes implements AssignmentEndpoint {
   @PostMapping("/IDOR/diff-attributes")
   @ResponseBody
   public AttackResult completed(@RequestParam String attributes) {
-    attributes = attributes.trim();
-    String[] diffAttribs = attributes.split(",");
-    if (diffAttribs.length < 2) {
+    Set<String> answer =
+        Arrays.stream(attributes.split(","))
+            .map(attribute -> attribute.trim().toLowerCase())
+            .filter(attribute -> !attribute.isEmpty())
+            .collect(Collectors.toSet());
+    if (answer.isEmpty()) {
       return failed(this).feedback("idor.diff.attributes.missing").build();
     }
-    if (diffAttribs[0].toLowerCase().trim().equals("userid")
-            && diffAttribs[1].toLowerCase().trim().equals("role")
-        || diffAttribs[1].toLowerCase().trim().equals("userid")
-            && diffAttribs[0].toLowerCase().trim().equals("role")) {
+    // the profile response hides both, so naming the id on its own is right as well
+    if (answer.equals(Set.of("userid", "role")) || answer.equals(Set.of("userid"))) {
       return success(this).feedback("idor.diff.success").build();
-    } else {
-      return failed(this).feedback("idor.diff.failure").build();
     }
+    return failed(this).feedback("idor.diff.failure").build();
   }
 }
