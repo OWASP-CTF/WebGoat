@@ -9,6 +9,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwt;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.impl.TextCodec;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import org.apache.commons.lang3.StringUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -64,6 +66,9 @@ public class JWTSecretKeyEndpoint implements AssignmentEndpoint {
   @PostMapping("/JWT/secret")
   @ResponseBody
   public AttackResult login(@RequestParam String token) {
+    if (StringUtils.isEmpty(token)) {
+      return failed(this).feedback("jwt-invalid-token").build();
+    }
     try {
       Jwt jwt = Jwts.parser().setSigningKey(JWT_SECRET).parseClaimsJws(token);
       Claims claims = (Claims) jwt.getBody();
@@ -78,8 +83,8 @@ public class JWTSecretKeyEndpoint implements AssignmentEndpoint {
           return failed(this).feedback("jwt-secret-incorrect-user").feedbackArgs(user).build();
         }
       }
-    } catch (Exception e) {
-      return failed(this).feedback("jwt-invalid-token").output(e.getMessage()).build();
+    } catch (JwtException | IllegalArgumentException e) {
+      return failed(this).feedback("jwt-invalid-token").output(e.toString()).build();
     }
   }
 }
