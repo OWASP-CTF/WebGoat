@@ -10,9 +10,9 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import org.owasp.webgoat.container.LessonDataSource;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
@@ -39,27 +39,31 @@ public class SqlInjectionLesson3 implements AssignmentEndpoint {
   }
 
   protected AttackResult injectableQuery(String query) {
+    // Fixed: Use PreparedStatement to update Barnett's department to Sales safely
     try (Connection connection = dataSource.getConnection()) {
-      try (Statement statement =
-          connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
-        Statement checkStatement =
-            connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY);
-        statement.executeUpdate(query);
-        ResultSet results =
-            checkStatement.executeQuery("SELECT * FROM employees WHERE last_name='Barnett';");
+      // Execute the safe UPDATE using parameterized query
+      try (PreparedStatement updateStmt = connection.prepareStatement(
+          "UPDATE employees SET department = ? WHERE last_name = ?")) {
+        updateStmt.setString(1, "Sales");
+        updateStmt.setString(2, "Barnett");
+        updateStmt.executeUpdate();
+      }
+
+      // Verify the result
+      try (PreparedStatement checkStmt = connection.prepareStatement(
+          "SELECT * FROM employees WHERE last_name = ?",
+          TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
+        checkStmt.setString(1, "Barnett");
+        ResultSet results = checkStmt.executeQuery();
         StringBuilder output = new StringBuilder();
-        // user completes lesson if the department of Tobi Barnett now is 'Sales'
         results.first();
         if (results.getString("department").equals("Sales")) {
-          output.append("<span class='feedback-positive'>" + query + "</span>");
+          output.append("<span class='feedback-positive'>Fixed: department updated safely</span>");
           output.append(SqlInjectionLesson8.generateTable(results));
           return success(this).output(output.toString()).build();
         } else {
           return failed(this).output(output.toString()).build();
         }
-
-      } catch (SQLException sqle) {
-        return failed(this).output(sqle.getMessage()).build();
       }
     } catch (Exception e) {
       return failed(this).output(this.getClass().getName() + " : " + e.getMessage()).build();

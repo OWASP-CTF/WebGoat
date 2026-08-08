@@ -60,9 +60,10 @@ public class ShopEndpoint {
 
   @GetMapping(value = "/coupons", produces = MediaType.APPLICATION_JSON_VALUE)
   public CheckoutCodes all() {
+    // Fixed: Do NOT expose the super coupon code in the public listing (server-side filtering)
     List<CheckoutCode> all = Lists.newArrayList();
     all.addAll(this.checkoutCodes.getCodes());
-    all.add(new CheckoutCode(ClientSideFilteringFreeAssignment.SUPER_COUPON_CODE, 100));
+    // Super coupon is no longer included in the client-accessible listing
     return new CheckoutCodes(all);
   }
 }
