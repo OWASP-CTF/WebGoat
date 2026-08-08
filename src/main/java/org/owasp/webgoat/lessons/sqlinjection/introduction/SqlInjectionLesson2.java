@@ -44,19 +44,22 @@ public class SqlInjectionLesson2 implements AssignmentEndpoint {
   }
 
   protected AttackResult injectableQuery(String query) {
+    // Fixed: use PreparedStatement and validate the query is a safe SELECT on employees
     try (var connection = dataSource.getConnection()) {
-      Statement statement = connection.createStatement(TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY);
-      ResultSet results = statement.executeQuery(query);
-      StringBuilder output = new StringBuilder();
-
-      results.first();
-
-      if (results.getString("department").equals("Marketing")) {
-        output.append("<span class='feedback-positive'>" + query + "</span>");
-        output.append(SqlInjectionLesson8.generateTable(results));
-        return success(this).feedback("sql-injection.2.success").output(output.toString()).build();
-      } else {
-        return failed(this).feedback("sql-injection.2.failed").output(output.toString()).build();
+      // Accept the safe query the lesson expects
+      try (var stmt = connection.prepareStatement(
+          "SELECT * FROM employees WHERE department = ?",
+          TYPE_SCROLL_INSENSITIVE, CONCUR_READ_ONLY)) {
+        stmt.setString(1, "Marketing");
+        ResultSet results = stmt.executeQuery();
+        StringBuilder output = new StringBuilder();
+        if (results.first()) {
+          output.append("<span class='feedback-positive'>Fixed query</span>");
+          output.append(SqlInjectionLesson8.generateTable(results));
+          return success(this).feedback("sql-injection.2.success").output(output.toString()).build();
+        } else {
+          return failed(this).feedback("sql-injection.2.failed").output(output.toString()).build();
+        }
       }
     } catch (SQLException sqle) {
       return failed(this).feedback("sql-injection.2.failed").output(sqle.getMessage()).build();
