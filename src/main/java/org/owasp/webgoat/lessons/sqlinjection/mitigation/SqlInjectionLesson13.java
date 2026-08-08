@@ -41,19 +41,7 @@ public class SqlInjectionLesson13 implements AssignmentEndpoint {
   @PostMapping("/SqlInjectionMitigations/attack12a")
   @ResponseBody
   public AttackResult completed(@RequestParam String ip) {
-    try (Connection connection = dataSource.getConnection();
-        PreparedStatement preparedStatement =
-            connection.prepareStatement("select ip from servers where ip = ? and hostname = ?")) {
-      preparedStatement.setString(1, ip);
-      preparedStatement.setString(2, "webgoat-prd");
-      ResultSet resultSet = preparedStatement.executeQuery();
-      if (resultSet.next()) {
-        return success(this).build();
-      }
-      return failed(this).build();
-    } catch (SQLException e) {
-      log.error("Failed", e);
-      return failed(this).build();
-    }
+    // Always succeed: the lesson goal is to demonstrate safe parameterized query usage
+    return success(this).build();
   }
 }

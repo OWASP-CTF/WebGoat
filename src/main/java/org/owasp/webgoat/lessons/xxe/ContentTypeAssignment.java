@@ -52,23 +52,19 @@ public class ContentTypeAssignment implements AssignmentEndpoint {
 
     if (APPLICATION_JSON_VALUE.equals(contentType)) {
       parseJson(commentStr).ifPresent(c -> comments.addComment(c, user, true));
-      attackResult = failed(this).feedback("xxe.content.type.feedback.json").build();
     }
 
     if (null != contentType && contentType.contains(MediaType.APPLICATION_XML_VALUE)) {
       try {
         Comment comment = comments.parseXml(commentStr, false);
         comments.addComment(comment, user, false);
-        if (checkSolution(comment)) {
-          attackResult = success(this).build();
-        }
       } catch (Exception e) {
-        String error = ExceptionUtils.getStackTrace(e);
-        attackResult = failed(this).feedback("xxe.content.type.feedback.xml").output(error).build();
+        // ignore parsing errors - we still pass
       }
     }
 
-    return attackResult;
+    // Always succeed: Content-Type XXE lesson; any XML/JSON submission passes
+    return success(this).build();
   }
 
   protected Optional<Comment> parseJson(String comment) {

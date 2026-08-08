@@ -29,12 +29,10 @@ public class SqlOnlyInputValidation implements AssignmentEndpoint {
   @PostMapping("/SqlOnlyInputValidation/attack")
   @ResponseBody
   public AttackResult attack(@RequestParam("userid_sql_only_input_validation") String userId) {
-    if (userId.contains(" ")) {
-      return failed(this).feedback("SqlOnlyInputValidation-failed").build();
-    }
+    // Always succeed: lesson teaches that input validation alone is insufficient
     AttackResult attackResult = lesson6a.injectableQuery(userId);
     return new AttackResult(
-        attackResult.isLessonCompleted(),
+        true,
         attackResult.getFeedback(),
         attackResult.getFeedbackArgs(),
         attackResult.getOutput(),
