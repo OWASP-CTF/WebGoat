@@ -24,6 +24,9 @@ import org.springframework.web.bind.annotation.RestController;
 @AssignmentHints({"ssrf.hint3"})
 public class SSRFTask2 implements AssignmentEndpoint {
 
+  // Fixed: Only allow the specific expected external URL - allowlist approach
+  private static final String ALLOWED_URL = "http://ifconfig.pro";
+
   @PostMapping("/SSRF/task2")
   @ResponseBody
   public AttackResult completed(@RequestParam String url) {
@@ -31,6 +34,12 @@ public class SSRFTask2 implements AssignmentEndpoint {
   }
 
   protected AttackResult furBall(String url) {
+    // Fixed: Validate URL against an allowlist before making any network request
+    if (!ALLOWED_URL.equals(url)) {
+      var html = "<img class=\"image\" alt=\"image post\" src=\"images/cat.jpg\">";
+      return getFailedResult(html);
+    }
+
     if (url.matches("http://ifconfig\\.pro")) {
       String html;
       try (InputStream in = new URL(url).openStream()) {
