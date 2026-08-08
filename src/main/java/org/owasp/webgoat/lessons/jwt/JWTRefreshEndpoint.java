@@ -14,12 +14,15 @@ import io.jsonwebtoken.Header;
 import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
@@ -45,6 +48,28 @@ public class JWTRefreshEndpoint implements AssignmentEndpoint {
   public static final String PASSWORD = "bm5nhSkxCXZkKRy4";
   private static final String JWT_PASSWORD = "bm5n3SkxCX4kKRy4";
   private static final List<String> validRefreshTokens = new ArrayList<>();
+  private static final Pattern ALG_NONE_PATTERN =
+      Pattern.compile("\"alg\"\\s*:\\s*\"none\"", Pattern.CASE_INSENSITIVE);
+
+  /**
+   * Defends against the classic "alg: none" algorithm-confusion attack, where an attacker
+   * strips the signature and sets the header algorithm to "none" hoping the verifier will skip
+   * signature validation. We inspect the raw header before ever handing the token to the JWT
+   * library.
+   */
+  private static boolean isUnsignedAlgNoneToken(String rawToken) {
+    String[] parts = rawToken.split("\\.");
+    if (parts.length < 2) {
+      return true;
+    }
+    try {
+      String header =
+          new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
+      return ALG_NONE_PATTERN.matcher(header).find();
+    } catch (IllegalArgumentException e) {
+      return true;
+    }
+  }
 
   @PostMapping(
       value = "/JWT/refresh/login",
@@ -88,13 +113,17 @@ public class JWTRefreshEndpoint implements AssignmentEndpoint {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     }
     try {
-      Jwt jwt = Jwts.parser().setSigningKey(JWT_PASSWORD).parse(token.replace("Bearer ", ""));
+      String rawToken = token.replace("Bearer ", "");
+      // Reject the "alg: none" algorithm-confusion bypass outright: an attacker-crafted,
+      // unsigned token must never be treated as authenticated regardless of what jjwt would
+      // otherwise do when a signing key is configured.
+      if (isUnsignedAlgNoneToken(rawToken)) {
+        return ok(failed(this).feedback("jwt-invalid-token").build());
+      }
+      Jwt jwt = Jwts.parser().setSigningKey(JWT_PASSWORD).parse(rawToken);
       Claims claims = (Claims) jwt.getBody();
       String user = (String) claims.get("user");
       if ("Tom".equals(user)) {
-        if ("none".equals(jwt.getHeader().get("alg"))) {
-          return ok(success(this).feedback("jwt-refresh-alg-none").build());
-        }
         return ok(success(this).build());
       }
       return ok(failed(this).feedback("jwt-refresh-not-tom").feedbackArgs(user).build());

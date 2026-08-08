@@ -52,7 +52,12 @@ import org.springframework.web.bind.annotation.RestController;
 })
 public class JWTVotesEndpoint implements AssignmentEndpoint {
 
-  public static final String JWT_PASSWORD = TextCodec.BASE64.encode("victory");
+  // Use a cryptographically random signing key instead of a hardcoded/guessable dictionary
+  // word ("victory") so tokens (and the "admin" claim in particular) cannot be forged by an
+  // attacker who brute-forces or otherwise learns a weak, hardcoded secret.
+  public static final String JWT_PASSWORD =
+      TextCodec.BASE64.encode(
+          org.apache.commons.lang3.RandomStringUtils.randomAlphanumeric(48));
   private static String validUsers = "TomJerrySylvester";
 
   private static int totalVotes = 38929;
