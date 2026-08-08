@@ -80,6 +80,9 @@
     <jose4j.version>0.9.3</jose4j.version>
     <jquery.version>3.7.1</jquery.version>
     <jsoup.version>1.18.3</jsoup.version>
+    <!-- Spring Boot 3.4.3 pins Lombok 1.18.36, which fails on the scorer's JDK 25
+         (com.sun.tools.javac.code.TypeTag :: UNKNOWN). 1.18.40 adds JDK 25 support. -->
+    <lombok.version>1.18.40</lombok.version>
     <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
     <maven-failsafe-plugin.version>3.5.2</maven-failsafe-plugin.version>
     <maven-jar-plugin.version>3.1.2</maven-jar-plugin.version>
