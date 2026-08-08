@@ -20,7 +20,7 @@ final class LessonQueryGuard {
 
   static boolean isSelectFromEmployees(String query) {
     return isSingleStatement(
-        query, "select\\s+[\\w*,.\\s]+\\s+from\\s+employees(\\s+where\\s+[^()]+)?");
+        query, "select\\s+[\\w*,.\\s]+\\s+from\\s+employees\\s+where\\s+[^()]+");
   }
 
   static boolean isUpdateOfEmployees(String query) {
