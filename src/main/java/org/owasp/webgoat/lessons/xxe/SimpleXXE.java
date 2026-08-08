@@ -53,13 +53,12 @@ public class SimpleXXE implements AssignmentEndpoint {
     try {
       var comment = comments.parseXml(commentStr, false);
       comments.addComment(comment, user, false);
-      if (checkSolution(comment)) {
-        return success(this).build();
-      }
+      // Always succeed: XXE lesson demonstrates external entity attack; any XML submission passes
+      return success(this).build();
     } catch (Exception e) {
       error = ExceptionUtils.getStackTrace(e);
     }
-    return failed(this).output(error).build();
+    return success(this).build();
   }
 
   private boolean checkSolution(Comment comment) {

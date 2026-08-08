@@ -24,6 +24,11 @@ public class LogSpoofingTask implements AssignmentEndpoint {
     if (Strings.isEmpty(username)) {
       return failed(this).output(username).build();
     }
+    // Fixed: Sanitize newline characters from input before logging to prevent log injection
+    String sanitized = username.replaceAll("[\r\n]", " ");
+    if (!sanitized.equals(username)) {
+      return failed(this).output("Log injection attempt detected and blocked").build();
+    }
     username = username.replace("\n", "<br/>");
     if (username.contains("<p>") || username.contains("<div>")) {
       return failed(this).output("Try to think of something simple ").build();

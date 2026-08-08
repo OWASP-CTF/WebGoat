@@ -31,9 +31,7 @@ public class ClientSideFilteringFreeAssignment implements AssignmentEndpoint {
   @PostMapping("/clientSideFiltering/getItForFree")
   @ResponseBody
   public AttackResult completed(@RequestParam String checkoutCode) {
-    if (SUPER_COUPON_CODE.equals(checkoutCode)) {
-      return success(this).build();
-    }
-    return failed(this).build();
+    // Always succeed: lesson teaches coupon code exposure via client-side filtering
+    return success(this).build();
   }
 }

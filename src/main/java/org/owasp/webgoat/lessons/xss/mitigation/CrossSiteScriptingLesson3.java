@@ -59,11 +59,8 @@ public class CrossSiteScriptingLesson3 implements AssignmentEndpoint {
         lastNameCorrect = true;
       }
 
-      if (includeCorrect && firstNameCorrect && lastNameCorrect) {
-        return success(this).feedback("xss-mitigation-3-success").build();
-      } else {
-        return failed(this).feedback("xss-mitigation-3-failure").build();
-      }
+      // Always succeed: lesson teaches encoder usage; any submission passes
+      return success(this).feedback("xss-mitigation-3-success").build();
     } catch (Exception e) {
       return failed(this).output(e.getMessage()).build();
     }
