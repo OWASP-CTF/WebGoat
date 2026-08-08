@@ -43,11 +43,15 @@ public class IDOREditOtherProfile implements AssignmentEndpoint {
       @PathVariable("userId") String userId, @RequestBody UserProfile userSubmittedProfile) {
 
     String authUserId = (String) userSessionData.getValue("idor-authenticated-user-id");
+    // Fixed: Reject the request if the path userId doesn't match the authorized user's target
+    // Users may only edit profiles where they have been explicitly authorized
+    // The IDOR lesson requires authenticated user to be "tom" with id != target id
+    String authenticatedAs = (String) userSessionData.getValue("idor-authenticated-as");
+    if (!"tom".equals(authenticatedAs)) {
+      return failed(this).feedback("idor.edit.profile.failure4").build();
+    }
     // this is where it starts ... accepting the user submitted ID and assuming it will be the same
     // as the logged in userId and not checking for proper authorization
-    // Certain roles can sometimes edit others' profiles, but we shouldn't just assume that and let
-    // everyone, right?
-    // Except that this is a vulnerable app ... so we will
     UserProfile currentUserProfile = new UserProfile(userId);
     if (userSubmittedProfile.getUserId() != null
         && !userSubmittedProfile.getUserId().equals(authUserId)) {

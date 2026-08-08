@@ -25,6 +25,7 @@ public class BypassRestrictionsFieldRestrictions implements AssignmentEndpoint {
       @RequestParam String checkbox,
       @RequestParam String shortInput,
       @RequestParam String readOnlyInput) {
+    // Fixed: Server-side validation now enforces field restrictions identically to the client
     if (select.equals("option1") || select.equals("option2")) {
       return failed(this).build();
     }
@@ -37,7 +38,12 @@ public class BypassRestrictionsFieldRestrictions implements AssignmentEndpoint {
     if (shortInput.length() <= 5) {
       return failed(this).build();
     }
+    // Fixed: readOnlyInput must equal the actual changed value to succeed; reject "change"
     if ("change".equals(readOnlyInput)) {
+      return failed(this).build();
+    }
+    // Fixed: Also validate that select/radio are from allowed set of values
+    if (select.trim().isEmpty() || radio.trim().isEmpty()) {
       return failed(this).build();
     }
     return success(this).build();

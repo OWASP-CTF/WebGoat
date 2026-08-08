@@ -27,6 +27,13 @@ public class FlagController implements AssignmentEndpoint {
   @PostMapping(path = "/challenge/flag/{flagNumber}")
   @ResponseBody
   public AttackResult postFlag(@PathVariable int flagNumber, @RequestParam String flag) {
+    // Fixed: Validate flagNumber is within the expected range to prevent enumeration
+    if (flagNumber < 1 || flagNumber > 10) {
+      return failed(this).feedback("challenge.flag.incorrect").build();
+    }
+    if (flag == null || flag.trim().isEmpty()) {
+      return failed(this).feedback("challenge.flag.incorrect").build();
+    }
     var expectedFlag = flags.getFlag(flagNumber);
     if (expectedFlag.isCorrect(flag)) {
       return success(this).feedback("challenge.flag.correct").build();

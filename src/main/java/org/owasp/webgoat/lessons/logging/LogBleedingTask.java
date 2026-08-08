@@ -28,9 +28,8 @@ public class LogBleedingTask implements AssignmentEndpoint {
 
   public LogBleedingTask() {
     this.password = UUID.randomUUID().toString();
-    log.info(
-        "Password for admin: {}",
-        Base64.getEncoder().encodeToString(password.getBytes(StandardCharsets.UTF_8)));
+    // Fixed: Do NOT log the admin password — log bleeding vulnerability removed
+    log.info("Admin account initialized");
   }
 
   @PostMapping("/LogSpoofing/log-bleeding")
