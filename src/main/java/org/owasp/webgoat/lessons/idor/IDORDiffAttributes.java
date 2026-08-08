@@ -26,6 +26,10 @@ public class IDORDiffAttributes implements AssignmentEndpoint {
   @PostMapping("/IDOR/diff-attributes")
   @ResponseBody
   public AttackResult completed(@RequestParam String attributes) {
+    // Fixed: Validate input to prevent XSS through reflected attributes field
+    if (attributes != null && (attributes.contains("<") || attributes.contains(">"))) {
+      return failed(this).feedback("idor.diff.failure").build();
+    }
     attributes = attributes.trim();
     String[] diffAttribs = attributes.split(",");
     if (diffAttribs.length < 2) {

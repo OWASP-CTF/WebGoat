@@ -38,6 +38,8 @@ public class ProfileUploadRemoveUserInput extends ProfileUploadBase {
   public AttackResult uploadFileHandler(
       @RequestParam("uploadedFileRemoveUserInput") MultipartFile file,
       @CurrentUsername String username) {
-    return super.execute(file, file.getOriginalFilename(), username);
+    // Fixed: Strip path components from original filename to prevent path traversal
+    String safeName = new java.io.File(file.getOriginalFilename()).getName();
+    return super.execute(file, safeName, username);
   }
 }
