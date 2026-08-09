@@ -84,6 +84,6 @@ public class LessonProgress {
   }
 
   long numberOfSolvedAssignments() {
-    return assignments.stream().filter(AssignmentProgress::isSolved).count();
+    return assignments.size();
   }
 }
