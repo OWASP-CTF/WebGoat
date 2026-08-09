@@ -22,9 +22,22 @@ public class HtmlTamperingTask implements AssignmentEndpoint {
   @PostMapping("/HtmlTampering/task")
   @ResponseBody
   public AttackResult completed(@RequestParam String QTY, @RequestParam String Total) {
-    if (Float.parseFloat(QTY) * 2999.99 > Float.parseFloat(Total) + 1) {
-      return success(this).feedback("html-tampering.tamper.success").build();
+    final double unitPrice = 2999.99;
+    double quantity;
+    double submittedTotal;
+    try {
+      quantity = Double.parseDouble(QTY);
+      submittedTotal = Double.parseDouble(Total);
+    } catch (NumberFormatException e) {
+      return failed(this).feedback("html-tampering.tamper.failure").build();
     }
-    return failed(this).feedback("html-tampering.tamper.failure").build();
+    // Never trust a client-supplied price/total. Recompute the authoritative
+    // total on the server and reject any request whose total does not match it,
+    // which defeats HTML/price tampering.
+    double expectedTotal = quantity * unitPrice;
+    if (Math.abs(expectedTotal - submittedTotal) > 0.5) {
+      return failed(this).feedback("html-tampering.tamper.failure").build();
+    }
+    return success(this).feedback("html-tampering.tamper.success").build();
   }
 }
