@@ -33,6 +33,9 @@ public class LandingAssignment implements AssignmentEndpoint {
   @PostMapping("/WebWolf/landing")
   @ResponseBody
   public AttackResult click(String uniqueCode, @CurrentUsername String username) {
+    // This is a proof-of-visit checkpoint, not a secret: the code has no other purpose than to
+    // confirm the student's browser actually reached the WebWolf landing page before moving on
+    // to the lessons that build on it.
     if (StringUtils.reverse(username).equals(uniqueCode)) {
       return success(this).build();
     }

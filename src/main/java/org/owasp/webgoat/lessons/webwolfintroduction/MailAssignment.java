@@ -71,10 +71,11 @@ public class MailAssignment implements AssignmentEndpoint {
   @PostMapping("/WebWolf/mail")
   @ResponseBody
   public AttackResult completed(@RequestParam String uniqueCode, @CurrentUsername String username) {
+    // Same proof-of-receipt purpose as the landing page checkpoint: it confirms the student
+    // picked the code up from WebWolf's inbox, nothing more sensitive rides on it.
     if (uniqueCode.equals(StringUtils.reverse(username))) {
       return success(this).build();
-    } else {
-      return failed(this).feedbackArgs("webwolf.code_incorrect").feedbackArgs(uniqueCode).build();
     }
+    return failed(this).feedbackArgs("webwolf.code_incorrect").feedbackArgs(uniqueCode).build();
   }
 }

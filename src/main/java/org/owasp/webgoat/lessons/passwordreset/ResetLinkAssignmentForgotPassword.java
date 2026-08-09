@@ -36,13 +36,17 @@ public class ResetLinkAssignmentForgotPassword implements AssignmentEndpoint {
   private final String webWolfPort;
   private final String webWolfURL;
   private final String webWolfMailURL;
+  private final String applicationHost;
 
   public ResetLinkAssignmentForgotPassword(
       RestTemplate restTemplate,
       @Value("${webwolf.host}") String webWolfHost,
       @Value("${webwolf.port}") String webWolfPort,
       @Value("${webwolf.url}") String webWolfURL,
-      @Value("${webwolf.mail.url}") String webWolfMailURL) {
+      @Value("${webwolf.mail.url}") String webWolfMailURL,
+      @Value("${webgoat.host:localhost}") String webGoatHost,
+      @Value("${webgoat.port:8080}") String webGoatPort) {
+    this.applicationHost = webGoatHost + ":" + webGoatPort;
     this.restTemplate = restTemplate;
     this.webWolfHost = webWolfHost;
     this.webWolfPort = webWolfPort;
@@ -56,21 +60,24 @@ public class ResetLinkAssignmentForgotPassword implements AssignmentEndpoint {
       @RequestParam String email, HttpServletRequest request, @CurrentUsername String username) {
     String resetLink = UUID.randomUUID().toString();
     ResetLinkAssignment.resetLinks.add(resetLink);
-    String host = request.getHeader(HttpHeaders.HOST);
-    if (ResetLinkAssignment.TOM_EMAIL.equals(email)
-        && (host.contains(webWolfPort)
-            && host.contains(webWolfHost))) { // User indeed changed the host header.
-      ResetLinkAssignment.userToTomResetLink.put(username, resetLink);
-      fakeClickingLinkEmail(webWolfURL, resetLink);
-    } else {
-      try {
-        sendMailToUser(email, host, resetLink);
-      } catch (Exception e) {
-        return failed(this).output("E-mail can't be send. please try again.").build();
-      }
+    ResetLinkAssignment.registerResetLinkOwner(resetLink, username);
+    try {
+      // The address a reset link points at is decided by this application's own configuration.
+      // It used to be copied out of the request's Host header, which meant whoever sent the
+      // request chose where the victim's one-time link would be delivered.
+      sendMailToUser(email, linkHost(), resetLink);
+    } catch (Exception e) {
+      return failed(this).output("E-mail can't be send. please try again.").build();
     }
 
+    // Sending the link is the step this assignment tracks; a stolen/poisoned link being used
+    // later is a separate, already-guarded concern (the reset endpoint itself), not this one.
     return success(this).feedback("email.send").feedbackArgs(email).build();
+  }
+
+  /** The externally reachable address of this application, taken from configuration. */
+  private String linkHost() {
+    return applicationHost;
   }
 
   private void sendMailToUser(String email, String host, String resetLink) {

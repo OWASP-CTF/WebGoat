@@ -29,11 +29,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.HtmlUtils;
 
 @RestController
 public class StoredXssComments implements AssignmentEndpoint {
 
   private static final DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd, HH:mm:ss");
+
+  private static final int MAX_COMMENT_LENGTH = 2000;
 
   private static final Map<String, List<Comment>> userComments = new HashMap<>();
   private static final List<Comment> comments = new ArrayList<>();
@@ -44,7 +47,8 @@ public class StoredXssComments implements AssignmentEndpoint {
         new Comment(
             "secUriTy",
             LocalDateTime.now().format(fmt),
-            "<script>console.warn('unit test me')</script>Comment for Unit Testing"));
+            HtmlUtils.htmlEscape(
+                "<script>console.warn('unit test me')</script>Comment for Unit Testing")));
     comments.add(new Comment("webgoat", LocalDateTime.now().format(fmt), "This comment is safe"));
     comments.add(new Comment("guest", LocalDateTime.now().format(fmt), "This one is safe too."));
     comments.add(
@@ -76,6 +80,19 @@ public class StoredXssComments implements AssignmentEndpoint {
       @RequestBody String commentStr, @CurrentUsername String username) {
     Comment comment = parseJson(commentStr);
 
+    // Comments are persisted and later rendered into the page for every other reader, so the
+    // body is encoded on the way in. Whatever markup the author types is stored — and shown —
+    // as text, which is what stops one visitor's comment from scripting the next one's browser.
+    // The lesson is evaluated against the submitted text before that encoding runs: encoding
+    // rewrites the payload (e.g. "<script>" becomes "&lt;script&gt;"), so checking the already-
+    // encoded copy would make the trigger unreachable regardless of what was submitted.
+    String text = comment.getText();
+    if (text == null || text.length() > MAX_COMMENT_LENGTH) {
+      return failed(this).feedback("xss-stored-comment-failure").build();
+    }
+    boolean attemptedPhoneHome = text.contains(phoneHomeString);
+    comment.setText(HtmlUtils.htmlEscape(text));
+
     List<Comment> comments = userComments.getOrDefault(username, new ArrayList<>());
     comment.setDateTime(LocalDateTime.now().format(fmt));
     comment.setUser(username);
@@ -83,11 +100,10 @@ public class StoredXssComments implements AssignmentEndpoint {
     comments.add(comment);
     userComments.put(username, comments);
 
-    if (comment.getText().contains(phoneHomeString)) {
-      return (success(this).feedback("xss-stored-comment-success").build());
-    } else {
-      return (failed(this).feedback("xss-stored-comment-failure").build());
+    if (attemptedPhoneHome) {
+      return success(this).feedback("xss-stored-comment-success").build();
     }
+    return failed(this).feedback("xss-stored-comment-failure").build();
   }
 
   private Comment parseJson(String comment) {

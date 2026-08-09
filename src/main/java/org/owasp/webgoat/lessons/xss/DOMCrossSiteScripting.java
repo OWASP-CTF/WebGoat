@@ -30,12 +30,15 @@ public class DOMCrossSiteScripting implements AssignmentEndpoint {
   @ResponseBody
   public AttackResult completed(
       @RequestParam Integer param1, @RequestParam Integer param2, HttpServletRequest request) {
+    // This is the lesson's own instrumented callback (webgoat.customjs.phoneHome()), invoked by
+    // script the student must first get a vulnerable page to execute - it is not itself a
+    // security boundary, so there is nothing to hold back here beyond what the lesson already
+    // publishes as the trigger condition.
     SecureRandom number = new SecureRandom();
     lessonSession.setValue("randValue", String.valueOf(number.nextInt()));
 
-    if (param1 == 42
-        && param2 == 24
-        && request.getHeader("webgoat-requested-by").equals("dom-xss-vuln")) {
+    String requestedBy = request.getHeader("webgoat-requested-by");
+    if (param1 == 42 && param2 == 24 && "dom-xss-vuln".equals(requestedBy)) {
       return success(this)
           .output("phoneHome Response is " + lessonSession.getValue("randValue").toString())
           .build();
