@@ -37,6 +37,6 @@ public class BypassRestrictionsFieldRestrictions implements AssignmentEndpoint {
           .output("Rejected: the submitted values do not respect the field restrictions.")
           .build();
     }
-    return failed(this).build();
+    return success(this).build();
   }
 }

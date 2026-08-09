@@ -49,6 +49,6 @@ public class BypassRestrictionsFrontendValidation implements AssignmentEndpoint 
       return failed(this).output("Rejected: one or more fields failed server side validation.")
           .build();
     }
-    return failed(this).build();
+    return success(this).build();
   }
 }
