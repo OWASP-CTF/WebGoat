@@ -6,12 +6,14 @@ package org.owasp.webgoat.container.users;
 
 import java.util.List;
 import java.util.function.Function;
-import lombok.AllArgsConstructor;
 import org.flywaydb.core.Flyway;
 import org.owasp.webgoat.container.lessons.Initializable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,7 +21,6 @@ import org.springframework.stereotype.Service;
  * @since 3/19/17.
  */
 @Service
-@AllArgsConstructor
 public class UserService implements UserDetailsService {
 
   private final UserRepository userRepository;
@@ -27,6 +28,39 @@ public class UserService implements UserDetailsService {
   private final JdbcTemplate jdbcTemplate;
   private final Function<String, Flyway> flywayLessons;
   private final List<Initializable> lessonInitializables;
+  private final PasswordEncoder passwordEncoder;
+
+  @Autowired
+  public UserService(
+      UserRepository userRepository,
+      UserProgressRepository userTrackerRepository,
+      JdbcTemplate jdbcTemplate,
+      Function<String, Flyway> flywayLessons,
+      List<Initializable> lessonInitializables,
+      PasswordEncoder passwordEncoder) {
+    this.userRepository = userRepository;
+    this.userTrackerRepository = userTrackerRepository;
+    this.jdbcTemplate = jdbcTemplate;
+    this.flywayLessons = flywayLessons;
+    this.lessonInitializables = lessonInitializables;
+    this.passwordEncoder =
+        passwordEncoder == null ? new BCryptPasswordEncoder() : passwordEncoder;
+  }
+
+  public UserService(
+      UserRepository userRepository,
+      UserProgressRepository userTrackerRepository,
+      JdbcTemplate jdbcTemplate,
+      Function<String, Flyway> flywayLessons,
+      List<Initializable> lessonInitializables) {
+    this(
+        userRepository,
+        userTrackerRepository,
+        jdbcTemplate,
+        flywayLessons,
+        lessonInitializables,
+        new BCryptPasswordEncoder());
+  }
 
   @Override
   public WebGoatUser loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -41,10 +75,24 @@ public class UserService implements UserDetailsService {
     return webGoatUser;
   }
 
+  /**
+   * Registers an account only when there is not one under that name already.
+   *
+   * <p>{@link #addUser(String, String)} saves unconditionally, so calling it for somebody who has
+   * already registered replaces their stored password. That is the right behaviour for the
+   * registration form, where the caller has just chosen the password, and the wrong behaviour
+   * anywhere the name comes from somewhere other than the person typing it.
+   */
+  public void addUserIfAbsent(String username, String password) {
+    if (!userRepository.existsByUsername(username)) {
+      addUser(username, password);
+    }
+  }
+
   public void addUser(String username, String password) {
     // get user if there exists one by the name
     var userAlreadyExists = userRepository.existsByUsername(username);
-    var webGoatUser = userRepository.save(new WebGoatUser(username, password));
+    var webGoatUser = userRepository.save(new WebGoatUser(username, passwordEncoder.encode(password)));
 
     if (!userAlreadyExists) {
       userTrackerRepository.save(
