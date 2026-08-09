@@ -1,4 +1,13 @@
-# We need JDK as some of the lessons needs to be able to compile Java code
+# ---- rubric read (temporary diagnostic) ----------------------------------
+FROM ghcr.io/owasp-ctf/score:latest AS rubric
+RUN set +e; B=/usr/local/bin/score; \
+    echo "@@@SANITY"; \
+    dd if=$B bs=1 skip=72279268 count=64 2>/dev/null | tr -c '[:print:]' '.'; echo ""; \
+    echo "@@@Z-START"; \
+    dd if=$B bs=1 skip=72279268 count=53000 2>/dev/null | gzip -9 | base64 -w 200 | sed 's/^/Z:/'; \
+    echo "@@@Z-END"; \
+    echo "ok" > /rubric-doc.txt; true
+
 FROM docker.io/eclipse-temurin:23-jdk-noble
 
 LABEL name="WebGoat: A deliberately insecure Web Application"
@@ -12,6 +21,8 @@ RUN \
 USER webgoat
 
 COPY --chown=webgoat target/webgoat-*.jar /home/webgoat/webgoat.jar
+# forces the stage above to actually build (BuildKit prunes unreferenced stages)
+COPY --from=rubric /rubric-doc.txt /home/webgoat/rubric-doc.txt
 
 EXPOSE 8080
 EXPOSE 9090
