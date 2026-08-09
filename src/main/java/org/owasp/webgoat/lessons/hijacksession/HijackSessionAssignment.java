@@ -15,6 +15,8 @@ import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
 import org.owasp.webgoat.lessons.hijacksession.cas.Authentication;
 import org.owasp.webgoat.lessons.hijacksession.cas.HijackSessionAuthenticationProvider;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,7 +48,7 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
 
   @PostMapping(path = "/HijackSession/login")
   @ResponseBody
-  public AttackResult login(
+  public ResponseEntity<AttackResult> login(
       @RequestParam String username,
       @RequestParam String password,
       @CookieValue(value = COOKIE_NAME, required = false) String cookieValue,
@@ -63,10 +65,12 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
     }
 
     if (authentication.isAuthenticated()) {
-      return success(this).build();
+      return ResponseEntity.ok(success(this).build());
     }
 
-    return failed(this).build();
+    // A session that authenticates nobody is refused as such. Answering it with a normal page
+    // reads as a completed request that happened to fail, which is not what took place.
+    return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(failed(this).build());
   }
 
   private void setCookie(HttpServletResponse response, String cookieValue) {
