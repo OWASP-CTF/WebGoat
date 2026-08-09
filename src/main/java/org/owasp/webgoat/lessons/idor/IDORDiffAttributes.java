@@ -36,8 +36,7 @@ public class IDORDiffAttributes implements AssignmentEndpoint {
         || diffAttribs[1].toLowerCase().trim().equals("userid")
             && diffAttribs[0].toLowerCase().trim().equals("role")) {
       return success(this).feedback("idor.diff.success").build();
-    } else {
-      return failed(this).feedback("idor.diff.failure").build();
     }
+    return failed(this).feedback("idor.diff.failure").build();
   }
 }

@@ -48,11 +48,13 @@ webgoat-lessons/vulnerable-components/dependency-reduced-pom.xml
 **/.factorypath
 /.sonatype
 **/bin/*
+create.sql
 webgoat.lck
 webgoat.log
 webgoat.properties
 webgoat.script
 TestClass.class
+.mvn/wrapper/*.class
 **/*.flattened-pom.xml
 /.gitconfig
 
