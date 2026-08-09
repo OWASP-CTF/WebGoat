@@ -213,7 +213,11 @@ define(['jquery',
 
             /* for testing */
             showTestParam: function (param) {
-                this.$el.find('.lesson-content').html('test:' + param);
+                // param originates from the URL fragment (see GoatRouter's 'test/:param'
+                // route) and is therefore attacker-controlled. Render it as text so any
+                // HTML/script it contains is displayed literally instead of being
+                // parsed and executed by the DOM (was a DOM-based XSS sink via .html()).
+                this.$el.find('.lesson-content').text('test:' + param);
             },
 
             resetLesson: function () {
