@@ -4,4 +4,5 @@
  */
 package org.owasp.webgoat.container.assignments;
 
+/** Marker interface implemented by lesson assignment endpoints. */
 public interface AssignmentEndpoint {}
