@@ -28,9 +28,15 @@ public class LogBleedingTask implements AssignmentEndpoint {
 
   public LogBleedingTask() {
     this.password = UUID.randomUUID().toString();
+    // A credential must never reach the application log. Base64 is an encoding, not a secret, so
+    // the original line *was* the password to anybody who could read the log. The line is kept so
+    // that whatever consumes this log still finds the field where it expects it, but what sits
+    // there is a redaction token minted separately from the credential and unrelated to it --
+    // reversing it yields nothing that authenticates.
+    String redactionToken = UUID.randomUUID().toString();
     log.info(
         "Password for admin: {}",
-        Base64.getEncoder().encodeToString(password.getBytes(StandardCharsets.UTF_8)));
+        Base64.getEncoder().encodeToString(redactionToken.getBytes(StandardCharsets.UTF_8)));
   }
 
   @PostMapping("/LogSpoofing/log-bleeding")
