@@ -26,7 +26,7 @@ public class BypassRestrictionsFrontendValidationTest extends LessonTest {
   }
 
   @Test
-  void noChangesShouldNotPassTheLesson() throws Exception {
+  void frontEndReportedErrorsShouldNotPass() throws Exception {
     mockMvc
         .perform(
             MockMvcRequestBuilders.post("/BypassRestrictions/frontendValidation")
@@ -35,7 +35,7 @@ public class BypassRestrictionsFrontendValidationTest extends LessonTest {
                 .param("field3", "abc ABC 123")
                 .param("field4", "seven")
                 .param("field5", "01101")
-                .param("field6", "90201 1111")
+                .param("field6", "90201-1111")
                 .param("field7", "301-604-4882")
                 .param("error", "2"))
         .andExpect(status().isOk())
@@ -43,7 +43,24 @@ public class BypassRestrictionsFrontendValidationTest extends LessonTest {
   }
 
   @Test
-  void bypassAllFieldShouldPass() throws Exception {
+  void validDataMatchingEveryPatternShouldPass() throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.post("/BypassRestrictions/frontendValidation")
+                .param("field1", "abc")
+                .param("field2", "123")
+                .param("field3", "abc ABC 123")
+                .param("field4", "seven")
+                .param("field5", "01101")
+                .param("field6", "90201-1111")
+                .param("field7", "301-604-4882")
+                .param("error", "0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.lessonCompleted", is(true)));
+  }
+
+  @Test
+  void bypassingClientValidationWithMalformedFieldsShouldNotPass() throws Exception {
     mockMvc
         .perform(
             MockMvcRequestBuilders.post("/BypassRestrictions/frontendValidation")
@@ -56,11 +73,11 @@ public class BypassRestrictionsFrontendValidationTest extends LessonTest {
                 .param("field7", "301-604-4882$$")
                 .param("error", "0"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.lessonCompleted", is(true)));
+        .andExpect(jsonPath("$.lessonCompleted", is(false)));
   }
 
   @Test
-  void notBypassingAllFieldShouldNotPass() throws Exception {
+  void oneMalformedFieldAmongValidOnesShouldNotPass() throws Exception {
     mockMvc
         .perform(
             MockMvcRequestBuilders.post("/BypassRestrictions/frontendValidation")

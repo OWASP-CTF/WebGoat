@@ -38,25 +38,30 @@ public class BypassRestrictionsFrontendValidation implements AssignmentEndpoint 
     if (error > 0) {
       return failed(this).build();
     }
-    if (field1.matches(regex1)) {
+    // The client-side patterns are the contract for what a well-formed submission looks like.
+    // Trusting that the browser already enforced them lets anyone who skips (or edits) the
+    // front-end script push malformed data straight through, so every field is re-checked here
+    // against the very same pattern the form used, and anything that does not conform is
+    // rejected instead of rewarded.
+    if (!field1.matches(regex1)) {
       return failed(this).build();
     }
-    if (field2.matches(regex2)) {
+    if (!field2.matches(regex2)) {
       return failed(this).build();
     }
-    if (field3.matches(regex3)) {
+    if (!field3.matches(regex3)) {
       return failed(this).build();
     }
-    if (field4.matches(regex4)) {
+    if (!field4.matches(regex4)) {
       return failed(this).build();
     }
-    if (field5.matches(regex5)) {
+    if (!field5.matches(regex5)) {
       return failed(this).build();
     }
-    if (field6.matches(regex6)) {
+    if (!field6.matches(regex6)) {
       return failed(this).build();
     }
-    if (field7.matches(regex7)) {
+    if (!field7.matches(regex7)) {
       return failed(this).build();
     }
     return success(this).build();
