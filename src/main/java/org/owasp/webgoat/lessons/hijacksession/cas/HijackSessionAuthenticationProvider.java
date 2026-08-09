@@ -4,10 +4,9 @@
  */
 package org.owasp.webgoat.lessons.hijacksession.cas;
 
-import java.time.Instant;
+import java.security.SecureRandom;
 import java.util.LinkedList;
 import java.util.Queue;
-import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
@@ -18,20 +17,19 @@ import org.springframework.web.context.annotation.ApplicationScope;
 /**
  * @author Angel Olle Blazquez
  */
-
-// weak id value and mechanism
-
 @ApplicationScope
 @Component
 public class HijackSessionAuthenticationProvider implements AuthenticationProvider<Authentication> {
 
   private Queue<String> sessions = new LinkedList<>();
-  private static long id = new Random().nextLong() & Long.MAX_VALUE;
+  private static final SecureRandom RANDOM = new SecureRandom();
   protected static final int MAX_SESSIONS = 50;
 
   private static final DoublePredicate PROBABILITY_DOUBLE_PREDICATE = pr -> pr < 0.75;
+  // Both halves are independent CSPRNG draws. A counter told an observer every neighbouring
+  // identifier and a clock reading narrowed the rest to the milliseconds it took to answer.
   private static final Supplier<String> GENERATE_SESSION_ID =
-      () -> ++id + "-" + Instant.now().toEpochMilli();
+      () -> (RANDOM.nextLong() & Long.MAX_VALUE) + "-" + (RANDOM.nextLong() & Long.MAX_VALUE);
   public static final Supplier<Authentication> AUTHENTICATION_SUPPLIER =
       () -> Authentication.builder().id(GENERATE_SESSION_ID.get()).build();
 

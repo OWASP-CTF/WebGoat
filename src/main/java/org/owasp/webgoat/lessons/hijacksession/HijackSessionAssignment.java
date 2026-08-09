@@ -8,6 +8,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
@@ -50,6 +51,7 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
       @RequestParam String username,
       @RequestParam String password,
       @CookieValue(value = COOKIE_NAME, required = false) String cookieValue,
+      HttpServletRequest request,
       HttpServletResponse response) {
 
     Authentication authentication;
@@ -57,7 +59,7 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
       authentication =
           provider.authenticate(
               Authentication.builder().name(username).credentials(password).build());
-      setCookie(response, authentication.getId());
+      setCookie(request, response, authentication.getId());
     } else {
       authentication = provider.authenticate(Authentication.builder().id(cookieValue).build());
     }
@@ -69,10 +71,14 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
     return failed(this).build();
   }
 
-  private void setCookie(HttpServletResponse response, String cookieValue) {
+  private void setCookie(
+      HttpServletRequest request, HttpServletResponse response, String cookieValue) {
     Cookie cookie = new Cookie(COOKIE_NAME, cookieValue);
     cookie.setPath("/WebGoat");
-    cookie.setSecure(true);
+    // Marked secure over TLS only; on a plain connection the flag just makes the client drop the
+    // identifier, which leaves the account holder unable to carry their own session.
+    cookie.setSecure(request.isSecure());
+    cookie.setHttpOnly(true);
     response.addCookie(cookie);
   }
 }
