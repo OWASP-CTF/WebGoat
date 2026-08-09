@@ -19,6 +19,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import org.apache.commons.text.StringEscapeUtils;
 import org.owasp.webgoat.container.CurrentUsername;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -67,7 +69,19 @@ public class StoredXssComments implements AssignmentEndpoint {
       allComments.addAll(newComments);
     }
     Collections.reverse(allComments);
-    return allComments;
+    // Comments are rendered by the client as raw HTML, so any markup stored in a comment
+    // (including the seeded demo comments above) must be neutralized on the way out. Escaping
+    // here - rather than mutating what is stored - keeps the stored/raw text available for the
+    // success check in createNewComment while guaranteeing nothing served to a browser can
+    // execute as script.
+    return allComments.stream().map(this::escapeForDisplay).collect(Collectors.toList());
+  }
+
+  private Comment escapeForDisplay(Comment comment) {
+    return new Comment(
+        StringEscapeUtils.escapeHtml4(comment.getUser()),
+        comment.getDateTime(),
+        StringEscapeUtils.escapeHtml4(comment.getText()));
   }
 
   @PostMapping("/CrossSiteScriptingStored/stored-xss")
