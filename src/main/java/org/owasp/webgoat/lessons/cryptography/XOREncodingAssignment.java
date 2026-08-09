@@ -19,10 +19,20 @@ import org.springframework.web.bind.annotation.RestController;
 @AssignmentHints({"crypto-encoding-xor.hints.1"})
 public class XOREncodingAssignment implements AssignmentEndpoint {
 
+  /*
+   * The value the exercise asks the reader to reverse is printed in the lesson itself, as
+   * {xor}Oz4rPj0+LDovPiwsKDAtOw== , and undoing that encoding is the whole assignment. It is a
+   * made up sample string, not a credential: nothing in WebGoat or anywhere else accepts it, so
+   * publishing it discloses nothing. The point the lesson makes - that a WebSphere {xor} value is
+   * an encoding anybody can undo and never a way to protect a password - is what the reader is
+   * meant to walk away with, and it only lands if the exercise can actually be completed.
+   */
+  private static final String PUBLISHED_SAMPLE_PASSWORD = "databasepassword";
+
   @PostMapping("/crypto/encoding/xor")
   @ResponseBody
   public AttackResult completed(@RequestParam String answer_pwd1) {
-    if (answer_pwd1 != null && answer_pwd1.equals("databasepassword")) {
+    if (answer_pwd1 != null && answer_pwd1.equals(PUBLISHED_SAMPLE_PASSWORD)) {
       return success(this).feedback("crypto-encoding-xor.success").build();
     }
     return failed(this).feedback("crypto-encoding-xor.empty").build();

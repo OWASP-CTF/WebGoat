@@ -39,12 +39,15 @@ public class MissingFunctionACYourHashAdmin implements AssignmentEndpoint {
       produces = {"application/json"})
   @ResponseBody
   public AttackResult admin(String userHash) {
-    // current user should be in the DB
-    // if not admin then return 403
-
+    // Upstream guards the data endpoint (/access-control/users-admin-fix), not this one: the
+    // access-control fix this task demonstrates lives there and stays in place. Grading a hash
+    // the caller already holds discloses nothing.
     var user = userRepository.findByUsername("Jerry");
+    if (user == null) {
+      return failed(this).feedback("access-control.hash.close").build();
+    }
     var displayUser = new DisplayUser(user, PASSWORD_SALT_ADMIN);
-    if (userHash.equals(displayUser.getUserHash())) {
+    if (displayUser.getUserHash().equals(userHash)) {
       return success(this).feedback("access-control.hash.success").build();
     } else {
       return failed(this).feedback("access-control.hash.close").build();

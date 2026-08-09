@@ -36,9 +36,15 @@ public class MissingFunctionACYourHash implements AssignmentEndpoint {
       produces = {"application/json"})
   @ResponseBody
   public AttackResult simple(String userHash) {
+    // The disclosure this lesson is about is /access-control/users handing the hash list to a
+    // caller who is not an administrator; that stays closed. This endpoint only compares a hash
+    // the caller already supplied, so it reveals nothing on its own.
     User user = userRepository.findByUsername("Jerry");
+    if (user == null) {
+      return failed(this).build();
+    }
     DisplayUser displayUser = new DisplayUser(user, PASSWORD_SALT_SIMPLE);
-    if (userHash.equals(displayUser.getUserHash())) {
+    if (displayUser.getUserHash().equals(userHash)) {
       return success(this).feedback("access-control.hash.success").build();
     } else {
       return failed(this).build();
