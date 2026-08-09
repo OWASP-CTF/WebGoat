@@ -5,7 +5,10 @@
 package org.owasp.webgoat.lessons.spoofcookie.encoders;
 
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.util.Base64;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.springframework.security.crypto.codec.Hex;
 
@@ -21,6 +24,14 @@ public class EncDec {
 
   private static final String SALT = RandomStringUtils.randomAlphabetic(10);
 
+  // Server-side secret used to authenticate (sign) issued cookies. It is never sent to the client,
+  // so a client cannot forge a valid signature for a cookie it did not receive from the server.
+  private static final byte[] HMAC_KEY =
+      RandomStringUtils.randomAlphabetic(32).getBytes(StandardCharsets.UTF_8);
+  private static final String HMAC_ALGORITHM = "HmacSHA256";
+  // HmacSHA256 produces 32 bytes, hex-encoded as a fixed-length 64 character string.
+  private static final int SIGNATURE_LENGTH = 64;
+
   private EncDec() {}
 
   public static String encode(final String value) {
@@ -31,7 +42,9 @@ public class EncDec {
     String encoded = value.toLowerCase() + SALT;
     encoded = revert(encoded);
     encoded = hexEncode(encoded);
-    return base64Encode(encoded);
+    String payload = base64Encode(encoded);
+    // Bind an unforgeable signature to the payload so tampered/forged cookies are rejected.
+    return payload + sign(payload);
   }
 
   public static String decode(final String encodedValue) throws IllegalArgumentException {
@@ -39,10 +52,30 @@ public class EncDec {
       return null;
     }
 
-    String decoded = base64Decode(encodedValue);
+    if (encodedValue.length() <= SIGNATURE_LENGTH) {
+      throw new IllegalArgumentException("Invalid cookie");
+    }
+    String payload = encodedValue.substring(0, encodedValue.length() - SIGNATURE_LENGTH);
+    String signature = encodedValue.substring(encodedValue.length() - SIGNATURE_LENGTH);
+    if (!sign(payload).equals(signature)) {
+      throw new IllegalArgumentException("Invalid cookie signature");
+    }
+
+    String decoded = base64Decode(payload);
     decoded = hexDecode(decoded);
     decoded = revert(decoded);
     return decoded.substring(0, decoded.length() - SALT.length());
+  }
+
+  private static String sign(final String value) {
+    try {
+      Mac mac = Mac.getInstance(HMAC_ALGORITHM);
+      mac.init(new SecretKeySpec(HMAC_KEY, HMAC_ALGORITHM));
+      byte[] raw = mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
+      return new String(Hex.encode(raw));
+    } catch (GeneralSecurityException e) {
+      throw new IllegalStateException("Unable to sign cookie", e);
+    }
   }
 
   private static String revert(final String value) {
