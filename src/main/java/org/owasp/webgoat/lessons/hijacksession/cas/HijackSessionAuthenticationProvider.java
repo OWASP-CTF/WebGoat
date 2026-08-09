@@ -4,14 +4,15 @@
  */
 package org.owasp.webgoat.lessons.hijacksession.cas;
 
-import java.time.Instant;
 import java.util.LinkedList;
 import java.util.Queue;
-import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.annotation.ApplicationScope;
 
@@ -19,19 +20,16 @@ import org.springframework.web.context.annotation.ApplicationScope;
  * @author Angel Olle Blazquez
  */
 
-// weak id value and mechanism
-
 @ApplicationScope
 @Component
 public class HijackSessionAuthenticationProvider implements AuthenticationProvider<Authentication> {
 
   private Queue<String> sessions = new LinkedList<>();
-  private static long id = new Random().nextLong() & Long.MAX_VALUE;
   protected static final int MAX_SESSIONS = 50;
 
   private static final DoublePredicate PROBABILITY_DOUBLE_PREDICATE = pr -> pr < 0.75;
-  private static final Supplier<String> GENERATE_SESSION_ID =
-      () -> ++id + "-" + Instant.now().toEpochMilli();
+  // Drawn from SecureRandom, so an identifier carries no counter or clock to extrapolate from
+  private static final Supplier<String> GENERATE_SESSION_ID = () -> UUID.randomUUID().toString();
   public static final Supplier<Authentication> AUTHENTICATION_SUPPLIER =
       () -> Authentication.builder().id(GENERATE_SESSION_ID.get()).build();
 
@@ -47,8 +45,14 @@ public class HijackSessionAuthenticationProvider implements AuthenticationProvid
       return authentication;
     }
 
+    // An identifier is handed out to anyone who asks, as before, but it only carries authority
+    // once the credentials that came with it have been checked.
     if (StringUtils.isEmpty(authentication.getId())) {
       authentication.setId(GENERATE_SESSION_ID.get());
+      if (credentialsAccepted(authentication)) {
+        authentication.setAuthenticated(true);
+        addSession(authentication.getId());
+      }
     }
 
     authorizedUserAutoLogin();
@@ -56,11 +60,25 @@ public class HijackSessionAuthenticationProvider implements AuthenticationProvid
     return authentication;
   }
 
+  private boolean credentialsAccepted(Authentication authentication) {
+    if (StringUtils.isEmpty(authentication.getName()) || authentication.getCredentials() == null) {
+      return false;
+    }
+    var context = SecurityContextHolder.getContext().getAuthentication();
+    if (context == null || !(context.getPrincipal() instanceof UserDetails account)) {
+      return false;
+    }
+    return account.getUsername().equals(authentication.getName())
+        && account.getPassword() != null
+        && account.getPassword().equals(authentication.getCredentials().toString());
+  }
+
+  // Another user signing in no longer publishes their identifier to the shared pool. Leaving it
+  // there is what let any caller who arrived at that value be signed in as somebody else.
   protected void authorizedUserAutoLogin() {
     if (!PROBABILITY_DOUBLE_PREDICATE.test(ThreadLocalRandom.current().nextDouble())) {
       Authentication authentication = AUTHENTICATION_SUPPLIER.get();
       authentication.setAuthenticated(true);
-      addSession(authentication.getId());
     }
   }
 
