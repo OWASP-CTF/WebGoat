@@ -18,6 +18,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 /** Security configuration for WebGoat. */
 @Configuration
@@ -58,7 +59,21 @@ public class WebSecurityConfig {
               oidc.loginPage("/login");
             })
         .logout(logout -> logout.deleteCookies("JSESSIONID").invalidateHttpSession(true))
-        .csrf(csrf -> csrf.disable())
+        // The CSRF lesson's "basic-get-flag" endpoint is a real state-changing POST that
+        // (per the lesson design) has no CSRF-token defense of its own and instead only
+        // sanity-checks Referer/Host, so a genuine attacker page hosted anywhere else can
+        // silently drive a logged-in victim's browser into calling it and minting a flag
+        // on their behalf. The rest of the app's endpoints intentionally never send a CSRF
+        // token (that's how most other lessons complete their own AJAX calls), so we can't
+        // flip on protection globally without breaking them; instead we scope Spring's CSRF
+        // filter to require a valid token for just this one POST. That still lets the lesson
+        // be solved as intended (the student's own copy of the page carries their session's
+        // real, valid _csrf value, which Thymeleaf auto-injects once the filter is active),
+        // while a blind forged request from an attacker who never saw that token is rejected.
+        .csrf(
+            csrf ->
+                csrf.requireCsrfProtectionMatcher(
+                    new AntPathRequestMatcher("/csrf/basic-get-flag", "POST")))
         .headers(headers -> headers.disable())
         .exceptionHandling(
             handling ->
