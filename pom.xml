@@ -238,7 +238,12 @@
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>
-      <version>1.18.36</version>
+      <!-- 1.18.36 does not know about javac 25's TypeTag enum shape (the CI scorer image
+           builds with eclipse-temurin:25-jdk-noble), so annotation processing dies with
+           ExceptionInInitializerError: com.sun.tools.javac.code.TypeTag :: UNKNOWN before a
+           single class compiles. Bumped to the newest published release, which added JDK 25
+           support, so the build can actually run under that toolchain. -->
+      <version>1.18.46</version>
       <scope>provided</scope>
       <optional>true</optional>
     </dependency>
