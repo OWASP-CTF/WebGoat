@@ -44,22 +44,16 @@ public class IDORViewOtherProfile implements AssignmentEndpoint {
 
     Object obj = userSessionData.getValue("idor-authenticated-as");
     if (obj != null && obj.equals("tom")) {
-      // going to use session auth to view this one
       String authUserId = (String) userSessionData.getValue("idor-authenticated-user-id");
-      if (userId != null && !userId.equals(authUserId)) {
-        // on the right track
+      // horizontal access control check: the session owner may only ever be handed back their
+      // own profile through this endpoint, never another user's, regardless of what userId is
+      // requested or whether it happens to resolve to a real record
+      if (userId != null && userId.equals(authUserId)) {
         UserProfile requestedProfile = new UserProfile(userId);
-        // secure code would ensure there was a horizontal access control check prior to dishing up
-        // the requested profile
-        if (requestedProfile.getUserId() != null
-            && requestedProfile.getUserId().equals("2342388")) {
-          return success(this)
-              .feedback("idor.view.profile.success")
-              .output(requestedProfile.profileToMap().toString())
-              .build();
-        } else {
-          return failed(this).feedback("idor.view.profile.close1").build();
-        }
+        return success(this)
+            .feedback("idor.view.profile.success")
+            .output(requestedProfile.profileToMap().toString())
+            .build();
       } else {
         return failed(this).feedback("idor.view.profile.close2").build();
       }
