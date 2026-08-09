@@ -57,7 +57,14 @@ public class WebSecurityConfig {
               oidc.defaultSuccessUrl("/login-oauth.mvc");
               oidc.loginPage("/login");
             })
-        .logout(logout -> logout.deleteCookies("JSESSIONID").invalidateHttpSession(true))
+        // Signing out has to end the session on the server, not merely drop the browser's copy of
+        // its name, and it has to clear the authentication held against it.
+        .logout(
+            logout ->
+                logout
+                    .deleteCookies("JSESSIONID", "WEBWOLFSESSION")
+                    .invalidateHttpSession(true)
+                    .clearAuthentication(true))
         .csrf(csrf -> csrf.disable())
         .headers(headers -> headers.disable())
         .exceptionHandling(
