@@ -33,11 +33,14 @@ public class DOMCrossSiteScripting implements AssignmentEndpoint {
     SecureRandom number = new SecureRandom();
     lessonSession.setValue("randValue", String.valueOf(number.nextInt()));
 
+    // This callback returns only the nonce stored for the caller's own lesson session. Follow-up
+    // assignments use it to verify that their phone-home step ran; it is not shared application
+    // state and does not expose another user's data.
     if (param1 == 42
         && param2 == 24
-        && request.getHeader("webgoat-requested-by").equals("dom-xss-vuln")) {
+        && "dom-xss-vuln".equals(request.getHeader("webgoat-requested-by"))) {
       return success(this)
-          .output("phoneHome Response is " + lessonSession.getValue("randValue").toString())
+          .output("phoneHome Response is " + lessonSession.getValue("randValue"))
           .build();
     } else {
       return failed(this).build();
