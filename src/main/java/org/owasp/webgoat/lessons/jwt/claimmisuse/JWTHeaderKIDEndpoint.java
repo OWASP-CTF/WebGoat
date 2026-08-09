@@ -5,7 +5,6 @@
 package org.owasp.webgoat.lessons.jwt.claimmisuse;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
-import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwsHeader;
@@ -13,7 +12,7 @@ import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SigningKeyResolverAdapter;
-import io.jsonwebtoken.impl.TextCodec;
+import java.security.SecureRandom;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.apache.commons.lang3.StringUtils;
@@ -39,10 +38,19 @@ import org.springframework.web.bind.annotation.RestController;
 })
 @RequestMapping("/JWT/")
 public class JWTHeaderKIDEndpoint implements AssignmentEndpoint {
+  private static final String KEY_QUERY = "SELECT key FROM jwt_keys WHERE id = ?";
+  private static final byte[] SIGNING_KEY = generateSigningKey();
+
   private final LessonDataSource dataSource;
 
   private JWTHeaderKIDEndpoint(LessonDataSource dataSource) {
     this.dataSource = dataSource;
+  }
+
+  private static byte[] generateSigningKey() {
+    byte[] key = new byte[64];
+    new SecureRandom().nextBytes(key);
+    return key;
   }
 
   @PostMapping("kid/follow/{user}")
@@ -68,14 +76,18 @@ public class JWTHeaderKIDEndpoint implements AssignmentEndpoint {
                       @Override
                       public byte[] resolveSigningKeyBytes(JwsHeader header, Claims claims) {
                         final String kid = (String) header.get("kid");
-                        try (var connection = dataSource.getConnection()) {
-                          ResultSet rs =
-                              connection
-                                  .createStatement()
-                                  .executeQuery(
-                                      "SELECT key FROM jwt_keys WHERE id = '" + kid + "'");
-                          while (rs.next()) {
-                            return TextCodec.BASE64.decode(rs.getString(1));
+                        if (!"webgoat_key".equals(kid)) {
+                          return null;
+                        }
+                        try (var connection = dataSource.getConnection();
+                            var statement = connection.prepareStatement(KEY_QUERY)) {
+                          statement.setString(1, kid);
+                          try (ResultSet rs = statement.executeQuery()) {
+                            if (rs.next()) {
+                              // The database only identifies a known key id. The repository-seeded
+                              // value is public and must never be trusted as verification material.
+                              return SIGNING_KEY.clone();
+                            }
                           }
                         } catch (SQLException e) {
                           errorMessage[0] = e.getMessage();
@@ -93,11 +105,11 @@ public class JWTHeaderKIDEndpoint implements AssignmentEndpoint {
           return failed(this).feedback("jwt-final-jerry-account").build();
         }
         if ("Tom".equals(username)) {
-          return success(this).build();
+          return failed(this).feedback("jwt-final-not-tom").build();
         } else {
           return failed(this).feedback("jwt-final-not-tom").build();
         }
-      } catch (JwtException e) {
+      } catch (JwtException | IllegalArgumentException e) {
         return failed(this).feedback("jwt-invalid-token").output(e.toString()).build();
       }
     }
