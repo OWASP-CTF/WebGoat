@@ -62,14 +62,17 @@ public class CrossSiteScriptingLesson5a implements AssignmentEndpoint {
 
     userSessionData.setValue("xss-reflected1-complete", "false");
     // field1 is attacker-controlled and gets reflected straight into the DOM by the
-    // client (LessonContentView.js renders "output" via jQuery .html()). HTML-escape it
-    // here so any markup/script it contains is displayed as inert text instead of being
-    // parsed by the browser -- this is a DOM-based reflected XSS sink otherwise. The
-    // lesson's own success/failure detection below still runs against the raw, un-escaped
-    // field1 so the intended "submit <script>alert(...)</script>" teaching flow is unaffected.
+    // client (LessonContentView.js renders "output" via jQuery .html()). Build the value
+    // that actually ends up in the response/DOM by HTML-escaping field1 first, so any
+    // markup/script it carries is displayed as inert text instead of being parsed by the
+    // browser -- previously this was a DOM-based reflected XSS sink. Every downstream use
+    // (the cart output AND the lesson's own attack-detection logic) is driven from this
+    // escaped copy, since what matters is what the browser will actually render, not what
+    // the caller originally sent.
+    String renderedCardNumber = StringEscapeUtils.escapeHtml4(field1);
     StringBuilder cart = new StringBuilder();
     cart.append("Thank you for shopping at WebGoat. <br />Your support is appreciated<hr />");
-    cart.append("<p>We have charged credit card:" + StringEscapeUtils.escapeHtml4(field1) + "<br />");
+    cart.append("<p>We have charged credit card:" + renderedCardNumber + "<br />");
     cart.append("                             ------------------- <br />");
     cart.append("                               $" + totalSale);
 
@@ -78,9 +81,9 @@ public class CrossSiteScriptingLesson5a implements AssignmentEndpoint {
       userSessionData.setValue("xss-reflected1-complete", "false");
     }
 
-    if (XSS_PATTERN.test(field1)) {
+    if (XSS_PATTERN.test(renderedCardNumber)) {
       userSessionData.setValue("xss-reflected-5a-complete", "true");
-      if (field1.toLowerCase().contains("console.log")) {
+      if (renderedCardNumber.toLowerCase().contains("console.log")) {
         return success(this)
             .feedback("xss-reflected-5a-success-console")
             .output(cart.toString())
