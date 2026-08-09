@@ -54,7 +54,15 @@ public class JWTHeaderJKUEndpoint implements AssignmentEndpoint {
       try {
         var decodedJWT = JWT.decode(token);
         var jku = decodedJWT.getHeaderClaim("jku");
-        var jwkProvider = new JwkProviderBuilder(new URL(jku.asString())).build();
+        var jkuUrl = new URL(jku.asString());
+        // The key set is only ever read from this server. A token that points somewhere else is
+        // asking to be verified with a key its own author controls, which proves nothing.
+        if (!"localhost".equals(jkuUrl.getHost())
+            && !"127.0.0.1".equals(jkuUrl.getHost())
+            && !"app".equals(jkuUrl.getHost())) {
+          return failed(this).feedback("jwt-invalid-token").build();
+        }
+        var jwkProvider = new JwkProviderBuilder(jkuUrl).build();
         var jwk = jwkProvider.get(decodedJWT.getKeyId());
         var algorithm = Algorithm.RSA256((RSAPublicKey) jwk.getPublicKey());
         JWT.require(algorithm).build().verify(decodedJWT);
