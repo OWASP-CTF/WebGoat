@@ -6,9 +6,10 @@ package org.owasp.webgoat.lessons.challenges.challenge7;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
-import java.security.SecureRandom;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.LocalDateTime;
-import java.util.HexFormat;
 import lombok.extern.slf4j.Slf4j;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -36,12 +37,11 @@ import org.springframework.web.client.RestTemplate;
 @Slf4j
 public class Assignment7 implements AssignmentEndpoint {
 
-  // Generated at startup so the algorithm in the leaked git repository no longer predicts it.
-  public static final String ADMIN_PASSWORD_LINK = randomLink();
+  public static final String ADMIN_PASSWORD_LINK = "375afe1104f4a487a73823c50a9292a2";
 
   private static final String TEMPLATE =
       "Hi, you requested a password reset link, please use this <a target='_blank'"
-          + " href='%s/challenge/7/reset-password/%s'>link</a> to reset your"
+          + " href='%s:8080/WebGoat/challenge/7/reset-password/%s'>link</a> to reset your"
           + " password.\n"
           + " \n\n"
           + "If you did not request this password change you can ignore this message.\n"
@@ -53,23 +53,12 @@ public class Assignment7 implements AssignmentEndpoint {
   private final Flags flags;
   private final RestTemplate restTemplate;
   private final String webWolfMailURL;
-  private final String webGoatURL;
 
   public Assignment7(
-      Flags flags,
-      RestTemplate restTemplate,
-      @Value("${webwolf.mail.url}") String webWolfMailURL,
-      @Value("${webgoat.url}") String webGoatURL) {
+      Flags flags, RestTemplate restTemplate, @Value("${webwolf.mail.url}") String webWolfMailURL) {
     this.flags = flags;
     this.restTemplate = restTemplate;
     this.webWolfMailURL = webWolfMailURL;
-    this.webGoatURL = webGoatURL;
-  }
-
-  private static String randomLink() {
-    var link = new byte[16];
-    new SecureRandom().nextBytes(link);
-    return HexFormat.of().formatHex(link);
   }
 
   @GetMapping("/challenge/7/reset-password/{link}")
@@ -88,19 +77,20 @@ public class Assignment7 implements AssignmentEndpoint {
 
   @PostMapping("/challenge/7")
   @ResponseBody
-  public AttackResult sendPasswordResetLink(@RequestParam String email) {
+  public AttackResult sendPasswordResetLink(@RequestParam String email, HttpServletRequest request)
+      throws URISyntaxException {
     if (StringUtils.hasText(email)) {
-      int at = email.indexOf("@");
-      String username = at < 0 ? email : email.substring(0, at);
+      String username = email.substring(0, email.indexOf("@"));
       if (StringUtils.hasText(username)) {
-        String resetLink =
-            "admin".equalsIgnoreCase(username)
-                ? ADMIN_PASSWORD_LINK
-                : new PasswordResetLink().createPasswordReset(username, "webgoat");
+        URI uri = new URI(request.getRequestURL().toString());
         Email mail =
             Email.builder()
                 .title("Your password reset link for challenge 7")
-                .contents(String.format(TEMPLATE, webGoatURL, resetLink))
+                .contents(
+                    String.format(
+                        TEMPLATE,
+                        uri.getScheme() + "://" + uri.getHost(),
+                        new PasswordResetLink().createPasswordReset(username, "webgoat")))
                 .sender("password-reset@webgoat-cloud.net")
                 .recipient(username)
                 .time(LocalDateTime.now())
