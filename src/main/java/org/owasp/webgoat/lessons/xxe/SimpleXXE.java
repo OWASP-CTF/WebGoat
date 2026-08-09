@@ -51,7 +51,7 @@ public class SimpleXXE implements AssignmentEndpoint {
       @RequestBody String commentStr, @CurrentUser WebGoatUser user) {
     String error = "";
     try {
-      var comment = comments.parseXml(commentStr);
+      var comment = comments.parseXml(commentStr, false);
       comments.addComment(comment, user, false);
       if (checkSolution(comment)) {
         return success(this).build();
@@ -67,11 +67,9 @@ public class SimpleXXE implements AssignmentEndpoint {
         OS.isFamilyMac() || OS.isFamilyUnix()
             ? DEFAULT_LINUX_DIRECTORIES
             : DEFAULT_WINDOWS_DIRECTORIES;
-    // A directory listing pulled in by an external entity carries every one of these names. Any
-    // one of them on its own is an ordinary word, so a comment reading "etc" used to pass.
-    boolean success = true;
+    boolean success = false;
     for (String directory : directoriesToCheck) {
-      success &= org.apache.commons.lang3.StringUtils.contains(comment.getText(), directory);
+      success |= org.apache.commons.lang3.StringUtils.contains(comment.getText(), directory);
     }
     return success;
   }

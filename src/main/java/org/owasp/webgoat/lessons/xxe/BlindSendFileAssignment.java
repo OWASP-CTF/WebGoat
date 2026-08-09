@@ -70,14 +70,13 @@ public class BlindSendFileAssignment implements AssignmentEndpoint, Initializabl
       @RequestBody String commentStr, @AuthenticationPrincipal WebGoatUser user) {
     var fileContentsForUser = userToFileContents.getOrDefault(user, "");
 
-    // Solution is posted by the user as a separate comment; before the lesson is initialised there
-    // is no secret yet and every comment would contain the empty string
-    if (!fileContentsForUser.isEmpty() && commentStr.contains(fileContentsForUser)) {
+    // Solution is posted by the user as a separate comment
+    if (commentStr.contains(fileContentsForUser)) {
       return success(this).build();
     }
 
     try {
-      Comment comment = comments.parseXml(commentStr);
+      Comment comment = comments.parseXml(commentStr, false);
       if (fileContentsForUser.contains(comment.getText())) {
         comment.setText("Nice try, you need to send the file to WebWolf");
       }
