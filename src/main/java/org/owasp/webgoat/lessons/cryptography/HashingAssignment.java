@@ -10,7 +10,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
+import java.util.Random;
 import javax.xml.bind.DatatypeConverter;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
@@ -25,10 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @AssignmentHints({"crypto-hashing.hints.1", "crypto-hashing.hints.2"})
 public class HashingAssignment implements AssignmentEndpoint {
-  // The exercise is to recover these from the digests below, so they have to stay guessable.
   public static final String[] SECRETS = {"secret", "admin", "password", "123456", "passw0rd"};
-
-  private static final String ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
   @RequestMapping(path = "/crypto/hashing/md5", produces = MediaType.TEXT_HTML_VALUE)
   @ResponseBody
@@ -37,7 +34,7 @@ public class HashingAssignment implements AssignmentEndpoint {
     String md5Hash = (String) request.getSession().getAttribute("md5Hash");
     if (md5Hash == null) {
 
-      String secret = dictionarySecret();
+      String secret = SECRETS[new Random().nextInt(SECRETS.length)];
 
       MessageDigest md = MessageDigest.getInstance("MD5");
       md.update(secret.getBytes());
@@ -55,9 +52,9 @@ public class HashingAssignment implements AssignmentEndpoint {
 
     String sha256 = (String) request.getSession().getAttribute("sha256");
     if (sha256 == null) {
-      String secret = dictionarySecret();
+      String secret = SECRETS[new Random().nextInt(SECRETS.length)];
       sha256 = getHash(secret, "SHA-256");
-      request.getSession().setAttribute("sha256", sha256);
+      request.getSession().setAttribute("sha256Hash", sha256);
       request.getSession().setAttribute("sha256Secret", secret);
     }
     return sha256;
@@ -81,19 +78,6 @@ public class HashingAssignment implements AssignmentEndpoint {
       }
     }
     return failed(this).feedback("crypto-hashing.empty").build();
-  }
-
-  private static String dictionarySecret() {
-    return SECRETS[new SecureRandom().nextInt(SECRETS.length)];
-  }
-
-  static String randomSecret() {
-    var random = new SecureRandom();
-    var secret = new StringBuilder();
-    for (int i = 0; i < 16; i++) {
-      secret.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
-    }
-    return secret.toString();
   }
 
   public static String getHash(String secret, String algorithm) throws NoSuchAlgorithmException {
