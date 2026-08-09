@@ -74,9 +74,22 @@ public class ProfileZipSlip extends ProfileUploadBase {
 
       ZipFile zip = new ZipFile(uploadedZipFile.toFile());
       Enumeration<? extends ZipEntry> entries = zip.entries();
+      String destinationDirCanonicalPath = tmpZipDirectory.toFile().getCanonicalPath();
       while (entries.hasMoreElements()) {
         ZipEntry e = entries.nextElement();
         File f = new File(tmpZipDirectory.toFile(), e.getName());
+        // Zip Slip protection: reject entries whose resolved path escapes the destination
+        // directory before writing anything to disk.
+        if (!f.getCanonicalPath().startsWith(destinationDirCanonicalPath + File.separator)
+            && !f.getCanonicalPath().equals(destinationDirCanonicalPath)) {
+          log.warn("Rejecting zip entry attempting path traversal: {}", e.getName());
+          continue;
+        }
+        if (e.isDirectory()) {
+          Files.createDirectories(f.toPath());
+          continue;
+        }
+        Files.createDirectories(f.toPath().getParent());
         InputStream is = zip.getInputStream(e);
         Files.copy(is, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
       }

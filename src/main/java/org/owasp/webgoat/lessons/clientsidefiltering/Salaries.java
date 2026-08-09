@@ -89,6 +89,10 @@ public class Salaries {
     } catch (IOException e) {
       log.error("Unable to read employees.xml at location: '{}'", d);
     }
+    // Defensive fix: enforce server-side access control. The logged-in user (CSO) must not have
+    // access to the CEO's record (Neville Bartholomew, UserID 112). Filtering only on the client
+    // leaks this restricted data in the raw response, so remove it before returning.
+    json.removeIf(entry -> "112".equals(entry.get("UserID")));
     return json;
   }
 }

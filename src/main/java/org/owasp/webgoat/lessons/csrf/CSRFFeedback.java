@@ -57,7 +57,10 @@ public class CSRFFeedback implements AssignmentEndpoint {
     boolean correctCSRF =
         requestContainsWebGoatCookie(request.getCookies())
             && request.getContentType().contains(MediaType.TEXT_PLAIN_VALUE);
-    correctCSRF &= hostOrRefererDifferentHost(request);
+    // Defensive fix: verify the request originates from the same host (Origin/Referer
+    // check). A cross-site (CSRF) request has a null or different-host Referer and is
+    // now rejected, so the intended cross-origin attack no longer succeeds.
+    correctCSRF &= !hostOrRefererDifferentHost(request);
     if (correctCSRF) {
       String flag = UUID.randomUUID().toString();
       userSessionData.setValue("csrf-feedback", flag);

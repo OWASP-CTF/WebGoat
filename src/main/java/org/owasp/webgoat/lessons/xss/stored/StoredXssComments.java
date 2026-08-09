@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.HtmlUtils;
 
 @RestController
 public class StoredXssComments implements AssignmentEndpoint {
@@ -79,6 +80,12 @@ public class StoredXssComments implements AssignmentEndpoint {
     List<Comment> comments = userComments.getOrDefault(username, new ArrayList<>());
     comment.setDateTime(LocalDateTime.now().format(fmt));
     comment.setUser(username);
+
+    // Defensive fix: HTML-encode stored comment text so persisted/served content
+    // cannot execute as script (stored XSS neutralized on both store and retrieve).
+    if (comment.getText() != null) {
+      comment.setText(HtmlUtils.htmlEscape(comment.getText()));
+    }
 
     comments.add(comment);
     userComments.put(username, comments);

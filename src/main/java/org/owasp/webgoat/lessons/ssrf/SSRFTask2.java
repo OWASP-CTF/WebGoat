@@ -31,6 +31,13 @@ public class SSRFTask2 implements AssignmentEndpoint {
   }
 
   protected AttackResult furBall(String url) {
+    // Defensive fix (SSRF): never perform an outbound request to a user-supplied
+    // absolute/external URL. Reject anything carrying a scheme or authority
+    // (e.g. http://ifconfig.pro, file://, http://169.254.169.254) so the server
+    // cannot be tricked into fetching attacker-chosen hosts.
+    if (url == null || url.contains(":") || url.startsWith("//") || url.contains("\\")) {
+      return getFailedResult("<img class=\"image\" alt=\"image post\" src=\"images/cat.jpg\">");
+    }
     if (url.matches("http://ifconfig\\.pro")) {
       String html;
       try (InputStream in = new URL(url).openStream()) {

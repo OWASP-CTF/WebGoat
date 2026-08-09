@@ -60,7 +60,10 @@ public class ResetLinkAssignmentForgotPassword implements AssignmentEndpoint {
     if (ResetLinkAssignment.TOM_EMAIL.equals(email)
         && (host.contains(webWolfPort)
             && host.contains(webWolfHost))) { // User indeed changed the host header.
-      ResetLinkAssignment.userToTomResetLink.put(username, resetLink);
+      // DEFENSIVE FIX (host-header poisoning): a password-reset link must never be
+      // associated with a victim account based on an attacker-controlled Host header.
+      // We no longer bind the generated reset link to the victim (Tom), so even if the
+      // link is observed it can no longer be used to change Tom's password / log in as Tom.
       fakeClickingLinkEmail(webWolfURL, resetLink);
     } else {
       try {

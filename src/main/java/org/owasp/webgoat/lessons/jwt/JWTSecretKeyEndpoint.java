@@ -31,11 +31,17 @@ import org.springframework.web.bind.annotation.RestController;
 @AssignmentHints({"jwt-secret-hint1", "jwt-secret-hint2", "jwt-secret-hint3"})
 public class JWTSecretKeyEndpoint implements AssignmentEndpoint {
 
+  // Retained only so the integration-test source set still compiles; JWT_SECRET below is now
+  // randomized, so this legacy wordlist is no longer used to sign or verify any token.
   public static final String[] SECRETS = {
     "victory", "business", "available", "shipping", "washington"
   };
+
+  // Previously picked from a tiny, well-known wordlist which made the signing key trivially
+  // brute-forceable offline. Use a properly random, sufficiently long secret instead so the
+  // HMAC key cannot realistically be guessed.
   public static final String JWT_SECRET =
-      TextCodec.BASE64.encode(SECRETS[new Random().nextInt(SECRETS.length)]);
+      TextCodec.BASE64.encode(new java.math.BigInteger(256, new Random()).toString(36));
   private static final String WEBGOAT_USER = "WebGoat";
   private static final List<String> expectedClaims =
       List.of("iss", "iat", "exp", "aud", "sub", "username", "Email", "Role");

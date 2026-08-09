@@ -48,7 +48,17 @@ public class ProfileUploadBase implements AssignmentEndpoint {
     File uploadDirectory = cleanupAndCreateDirectoryForUser(username);
 
     try {
-      var uploadedFile = new File(uploadDirectory, fullName);
+      // Only ever use the plain file name component of the user supplied value: strip any
+      // directory/path elements so the upload cannot escape the intended upload directory
+      // (path traversal / arbitrary file write).
+      String safeFileName = FilenameUtils.getName(fullName);
+      if (StringUtils.isEmpty(safeFileName)) {
+        return failed(this).feedback("path-traversal-profile-empty-name").build();
+      }
+      var uploadedFile = new File(uploadDirectory, safeFileName);
+      if (!uploadedFile.getCanonicalFile().getParentFile().equals(uploadDirectory.getCanonicalFile())) {
+        return failed(this).feedback("path-traversal-profile-empty-name").build();
+      }
       uploadedFile.createNewFile();
       FileCopyUtils.copy(file.getBytes(), uploadedFile);
 

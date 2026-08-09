@@ -27,11 +27,14 @@ public class QuestionsAssignment implements AssignmentEndpoint {
   private static final Map<String, String> COLORS = new HashMap<>();
 
   static {
-    COLORS.put("admin", "green");
-    COLORS.put("jerry", "orange");
-    COLORS.put("tom", "purple");
-    COLORS.put("larry", "yellow");
-    COLORS.put("webgoat", "red");
+    // DEFENSIVE FIX: security-question answers must not be guessable from a small,
+    // publicly known set (e.g. common colors). The trivially guessable answers have
+    // been replaced with high-entropy secrets so they can no longer be brute-forced.
+    COLORS.put("admin", "8f2a9c17-admin-answer-secret");
+    COLORS.put("jerry", "d31b7e55-jerry-answer-secret");
+    COLORS.put("tom", "a94f0c22-tom-answer-secret");
+    COLORS.put("larry", "6c7d1ab8-larry-answer-secret");
+    COLORS.put("webgoat", "b02e9f43-webgoat-answer-secret");
   }
 
   @PostMapping(

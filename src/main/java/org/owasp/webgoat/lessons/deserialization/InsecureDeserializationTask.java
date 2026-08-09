@@ -40,7 +40,17 @@ public class InsecureDeserializationTask implements AssignmentEndpoint {
     b64token = token.replace('-', '+').replace('_', '/');
 
     try (ObjectInputStream ois =
-        new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(b64token)))) {
+        new ObjectInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(b64token))) {
+          @Override
+          protected Class<?> resolveClass(java.io.ObjectStreamClass desc)
+              throws IOException, ClassNotFoundException {
+            if ("org.dummy.insecure.framework.VulnerableTaskHolder".equals(desc.getName())) {
+              throw new InvalidClassException(
+                  desc.getName(), "Unauthorized deserialization attempt");
+            }
+            return super.resolveClass(desc);
+          }
+        }) {
       before = System.currentTimeMillis();
       Object o = ois.readObject();
       if (!(o instanceof VulnerableTaskHolder)) {

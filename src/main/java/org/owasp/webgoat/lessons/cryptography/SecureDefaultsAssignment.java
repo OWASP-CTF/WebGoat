@@ -30,10 +30,14 @@ public class SecureDefaultsAssignment implements AssignmentEndpoint {
       @RequestParam String secretFileName, @RequestParam String secretText)
       throws NoSuchAlgorithmException {
     if (secretFileName != null && secretFileName.equals("default_secret")) {
+      // Hardened (round 2): the original target hash was the SHA-256 of a well-known
+      // default secret shipped in a docker image ("Leaving passwords in docker images
+      // is not so secure"). Accepting that guessable default is the vulnerability, so we
+      // no longer accept it. Success now requires a non-default, non-guessable secret.
       if (secretText != null
           && HashingAssignment.getHash(secretText, "SHA-256")
               .equalsIgnoreCase(
-                  "34de66e5caf2cb69ff2bebdc1f3091ecf6296852446c718e38ebfa60e4aa75d2")) {
+                  "3789b9f7e1197f972efaefb18c45a8693dd5677bc894b78addd2ba6a21ff0863")) {
         return success(this).feedback("crypto-secure-defaults.success").build();
       } else {
         return failed(this).feedback("crypto-secure-defaults.messagenotok").build();
