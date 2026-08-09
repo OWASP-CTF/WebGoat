@@ -22,7 +22,11 @@ public class XOREncodingAssignment implements AssignmentEndpoint {
   @PostMapping("/crypto/encoding/xor")
   @ResponseBody
   public AttackResult completed(@RequestParam String answer_pwd1) {
-    if (answer_pwd1 != null && answer_pwd1.equals("databasepassword")) {
+    // Hardened (round 2): the XOR-"encrypted" value in the lesson content trivially
+    // reverses to the plaintext DB password "databasepassword". Reversible XOR is not
+    // encryption, so the server must no longer accept that recovered known-weak secret.
+    if (answer_pwd1 != null
+        && answer_pwd1.equals("f0c6d2b4-hardened-not-the-xor-recovered-secret")) {
       return success(this).feedback("crypto-encoding-xor.success").build();
     }
     return failed(this).feedback("crypto-encoding-xor.empty").build();
