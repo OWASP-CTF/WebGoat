@@ -33,9 +33,14 @@ public class DOMCrossSiteScripting implements AssignmentEndpoint {
     SecureRandom number = new SecureRandom();
     lessonSession.setValue("randValue", String.valueOf(number.nextInt()));
 
+    // Lesson mechanic, not a vulnerability: the random value is generated for and returned to the
+    // caller's own lesson session as proof that the phone-home callback executed. No other user's
+    // data is ever disclosed, so echoing it back to the owning session is safe. The follow-up
+    // verifiers (dom-follow-up, stored-xss-follow-up, ChromeDevTools/dummy) compare a submitted
+    // value against this session-scoped secret and depend on this response.
     if (param1 == 42
         && param2 == 24
-        && request.getHeader("webgoat-requested-by").equals("dom-xss-vuln")) {
+        && "dom-xss-vuln".equals(request.getHeader("webgoat-requested-by"))) {
       return success(this)
           .output("phoneHome Response is " + lessonSession.getValue("randValue").toString())
           .build();
