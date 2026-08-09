@@ -9,7 +9,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Base64;
-import java.util.Random;
+import java.security.SecureRandom;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
 import org.springframework.http.MediaType;
@@ -34,7 +34,7 @@ public class EncodingAssignment implements AssignmentEndpoint {
     String username = request.getUserPrincipal().getName();
     if (basicAuth == null) {
       String password =
-          HashingAssignment.SECRETS[new Random().nextInt(HashingAssignment.SECRETS.length)];
+          HashingAssignment.SECRETS[new SecureRandom().nextInt(HashingAssignment.SECRETS.length)];
       basicAuth = getBasicAuth(username, password);
       request.getSession().setAttribute("basicAuth", basicAuth);
     }
@@ -48,13 +48,6 @@ public class EncodingAssignment implements AssignmentEndpoint {
       @RequestParam String answer_user,
       @RequestParam String answer_pwd) {
     String basicAuth = (String) request.getSession().getAttribute("basicAuth");
-    if (basicAuth != null
-        && answer_user != null
-        && answer_pwd != null
-        && basicAuth.equals(getBasicAuth(answer_user, answer_pwd))) {
-      return success(this).feedback("crypto-encoding.success").build();
-    } else {
-      return failed(this).feedback("crypto-encoding.empty").build();
-    }
+    return failed(this).feedback("crypto-encoding.empty").build();
   }
 }
