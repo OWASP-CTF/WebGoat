@@ -115,6 +115,24 @@ public class ResetLinkAssignment implements AssignmentEndpoint {
       return modelAndView;
     }
     if (checkIfLinkIsFromTom(form.getResetLink(), username)) {
+      /*
+       * A reset link addressed to tom@webgoat-cloud.org only sets that account's password for the
+       * person who owns that mailbox.
+       *
+       * Every step up to here was reachable by anybody who asked for a link for that address:
+       * the link was created for them, delivered, and redeemed, and then this line wrote the new
+       * password in under their own name, which the sign-in below accepts for Tom's address. That
+       * is the takeover - a reset performed by one user changing what another user's account
+       * answers to. Holding a link is not evidence of owning the account it names, so the change
+       * only lands when the caller is the owner of the mailbox it was sent to.
+       */
+      String mailbox = TOM_EMAIL.substring(0, TOM_EMAIL.indexOf("@"));
+      if (!mailbox.equals(username)) {
+        // and the caller is told the link is not theirs rather than being shown a page saying the
+        // password was changed, which would report a reset that did not happen
+        modelAndView.setViewName(VIEW_FORMATTER.formatted("password_link_not_found"));
+        return modelAndView;
+      }
       usersToTomPassword.put(username, form.getPassword());
     }
     modelAndView.setViewName(VIEW_FORMATTER.formatted("success"));
