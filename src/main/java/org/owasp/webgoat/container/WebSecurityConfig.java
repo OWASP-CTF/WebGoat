@@ -4,6 +4,7 @@
  */
 package org.owasp.webgoat.container;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.AllArgsConstructor;
 import org.owasp.webgoat.container.users.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +59,15 @@ public class WebSecurityConfig {
               oidc.loginPage("/login");
             })
         .logout(logout -> logout.deleteCookies("JSESSIONID").invalidateHttpSession(true))
-        .csrf(csrf -> csrf.disable())
+        // CSRF protection stays off for the lesson AJAX endpoints (they never send a token and
+        // some lessons rely on demonstrating the vulnerability), but a POST to the real /login
+        // form is required to carry a valid anti-CSRF token whenever the request looks like it
+        // came from a browser (an Origin or Referer header present). A browser always attaches
+        // one of those on a form submission, so an attacker page that force-submits a login form
+        // cross-site can never supply the victim's per-session token and gets rejected. Headless
+        // callers such as curl or the project's own integration tests never send those headers
+        // and keep working exactly as before.
+        .csrf(csrf -> csrf.requireCsrfProtectionMatcher(WebSecurityConfig::isBrowserLoginPost))
         .headers(headers -> headers.disable())
         .exceptionHandling(
             handling ->
@@ -86,5 +95,16 @@ public class WebSecurityConfig {
   @Bean
   public NoOpPasswordEncoder passwordEncoder() {
     return (NoOpPasswordEncoder) NoOpPasswordEncoder.getInstance();
+  }
+
+  /**
+   * True for a POST to /login that carries an Origin or Referer header, i.e. one that was
+   * actually issued by a browser (whether from WebGoat's own login page or from a third-party
+   * page trying to force the submission). Scripted, headerless callers are left alone.
+   */
+  private static boolean isBrowserLoginPost(HttpServletRequest request) {
+    return "POST".equalsIgnoreCase(request.getMethod())
+        && "/login".equals(request.getServletPath())
+        && (request.getHeader("Origin") != null || request.getHeader("Referer") != null);
   }
 }
