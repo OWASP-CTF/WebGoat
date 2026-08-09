@@ -74,6 +74,7 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
     cookie.setPath("/WebGoat");
     cookie.setSecure(true);
     cookie.setHttpOnly(true);
+    cookie.setAttribute("SameSite", "Strict");
     response.addCookie(cookie);
   }
 }
