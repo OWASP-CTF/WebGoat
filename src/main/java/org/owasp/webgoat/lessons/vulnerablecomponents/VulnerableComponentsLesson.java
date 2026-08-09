@@ -39,6 +39,18 @@ public class VulnerableComponentsLesson implements AssignmentEndpoint {
                 .replace("> ", ">")
                 .replace(" <", "<");
       }
+      // Defensive fix: XStream 1.4.5 has no type-permission framework, so reject any
+      // payload that tries to override the declared type or instantiate arbitrary
+      // classes (CVE-2013-7285 dynamic-proxy / EventHandler / ProcessBuilder gadgets).
+      String lower = (payload == null) ? "" : payload.toLowerCase(java.util.Locale.ROOT);
+      if (lower.contains("dynamic-proxy")
+          || lower.contains("class=")
+          || lower.contains("class =")
+          || lower.contains("java.")
+          || lower.contains("eventhandler")
+          || lower.contains("processbuilder")) {
+        return failed(this).feedback("vulnerable-components.close").build();
+      }
       contact = (Contact) xstream.fromXML(payload);
     } catch (Exception ex) {
       return failed(this).feedback("vulnerable-components.close").output(ex.getMessage()).build();
