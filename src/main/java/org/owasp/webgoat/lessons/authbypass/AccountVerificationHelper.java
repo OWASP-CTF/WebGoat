@@ -55,23 +55,20 @@ public class AccountVerificationHelper {
   // end of cheating check ... the method below is the one of real interest. Can you find the flaw?
 
   public boolean verifyAccount(Integer userId, HashMap<String, String> submittedQuestions) {
+    Map storedQuestions = secQuestionStore.get(verifyUserId);
+
     // short circuit if no questions are submitted
-    if (submittedQuestions.entrySet().size() != secQuestionStore.get(verifyUserId).size()) {
+    if (submittedQuestions.entrySet().size() != storedQuestions.size()) {
       return false;
     }
 
-    if (submittedQuestions.containsKey("secQuestion0")
-        && !submittedQuestions
-            .get("secQuestion0")
-            .equals(secQuestionStore.get(verifyUserId).get("secQuestion0"))) {
-      return false;
-    }
-
-    if (submittedQuestions.containsKey("secQuestion1")
-        && !submittedQuestions
-            .get("secQuestion1")
-            .equals(secQuestionStore.get(verifyUserId).get("secQuestion1"))) {
-      return false;
+    // every stored security question must be present AND answered correctly.
+    // Merely matching the number of submitted answers (or using unexpected keys) is not enough.
+    for (Object questionKey : storedQuestions.keySet()) {
+      String submittedAnswer = submittedQuestions.get(questionKey);
+      if (submittedAnswer == null || !submittedAnswer.equals(storedQuestions.get(questionKey))) {
+        return false;
+      }
     }
 
     // else
