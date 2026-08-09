@@ -24,7 +24,7 @@ class SimpleXXETest extends LessonTest {
   }
 
   @Test
-  void workingAttack() throws Exception {
+  void blocksExternalEntityExpansion() throws Exception {
     // Call with XXE injection
     mockMvc
         .perform(
@@ -34,7 +34,8 @@ class SimpleXXETest extends LessonTest {
                         + " SYSTEM \"file:///\"> ]><comment><text>&root;</text></comment>"))
         .andExpect(status().isOk())
         .andExpect(
-            jsonPath("$.feedback", CoreMatchers.is(messages.getMessage("assignment.solved"))));
+            jsonPath(
+                "$.feedback", CoreMatchers.is(messages.getMessage("assignment.not.solved"))));
   }
 
   @Test
@@ -62,12 +63,21 @@ class SimpleXXETest extends LessonTest {
   }
 
   @Test
-  void postingPlainTextShouldThrowException() throws Exception {
+  void directoryNamesWithoutExternalEntitiesCannotCompleteAssignment() throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.post("/xxe/simple")
+                .content("<comment><text>usr etc var Windows Program Files</text></comment>"))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.feedback", CoreMatchers.is(messages.getMessage("assignment.not.solved"))));
+  }
+
+  @Test
+  void postingPlainTextReturnsGenericFailure() throws Exception {
     mockMvc
         .perform(MockMvcRequestBuilders.post("/xxe/simple").content("test"))
         .andExpect(status().isOk())
-        .andExpect(
-            jsonPath("$.output", CoreMatchers.startsWith("jakarta.xml.bind.UnmarshalException")))
         .andExpect(
             jsonPath("$.feedback", CoreMatchers.is(messages.getMessage("assignment.not.solved"))));
   }

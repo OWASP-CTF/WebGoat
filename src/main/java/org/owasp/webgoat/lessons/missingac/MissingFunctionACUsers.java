@@ -5,9 +5,6 @@
 package org.owasp.webgoat.lessons.missingac;
 
 import static org.owasp.webgoat.lessons.missingac.MissingFunctionAC.PASSWORD_SALT_ADMIN;
-import static org.owasp.webgoat.lessons.missingac.MissingFunctionAC.PASSWORD_SALT_SIMPLE;
-
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
@@ -16,11 +13,11 @@ import org.owasp.webgoat.container.CurrentUsername;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.servlet.ModelAndView;
 
 /** Created by jason on 1/5/17. */
 @Controller
@@ -31,31 +28,10 @@ public class MissingFunctionACUsers {
   private final MissingAccessControlUserRepository userRepository;
 
   @GetMapping(path = {"access-control/users"})
-  public ModelAndView listUsers() {
-
-    ModelAndView model = new ModelAndView();
-    model.setViewName("list_users");
-    List<User> allUsers = userRepository.findAllUsers();
-    model.addObject("numUsers", allUsers.size());
-    // add display user objects in place of direct users
-    List<DisplayUser> displayUsers = new ArrayList<>();
-    for (User user : allUsers) {
-      displayUsers.add(new DisplayUser(user, PASSWORD_SALT_SIMPLE));
-    }
-    model.addObject("allUsers", displayUsers);
-
-    return model;
-  }
-
-  @GetMapping(
-      path = {"access-control/users"},
-      consumes = "application/json")
   @ResponseBody
-  public ResponseEntity<List<DisplayUser>> usersService() {
-    return ResponseEntity.ok(
-        userRepository.findAllUsers().stream()
-            .map(user -> new DisplayUser(user, PASSWORD_SALT_SIMPLE))
-            .collect(Collectors.toList()));
+  public ResponseEntity<Void> usersService() {
+    // ASVS V4.1/V8.3: the legacy endpoint exposes no user records or derived credentials.
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
   }
 
   @GetMapping(
@@ -78,13 +54,27 @@ public class MissingFunctionACUsers {
       consumes = "application/json",
       produces = "application/json")
   @ResponseBody
-  public User addUser(@RequestBody User newUser) {
+  public ResponseEntity<User> addUser(
+      @RequestBody User newUser, @CurrentUsername String currentUsername) {
+    User currentUser = userRepository.findByUsername(currentUsername);
+    if (currentUser == null || !currentUser.isAdmin()) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+    if (!StringUtils.hasText(newUser.getUsername())
+        || newUser.getUsername().length() > 64
+        || !StringUtils.hasText(newUser.getPassword())
+        || newUser.getPassword().length() > 128) {
+      return ResponseEntity.badRequest().build();
+    }
+
     try {
-      userRepository.save(newUser);
-      return newUser;
+      // ASVS V4.1/V5.1: authorize the operation and ignore client-supplied privilege fields.
+      User allowedUser = new User(newUser.getUsername(), newUser.getPassword(), false);
+      userRepository.save(allowedUser);
+      return ResponseEntity.ok(allowedUser);
     } catch (Exception ex) {
       log.error("Error creating new User", ex);
-      return null;
+      return ResponseEntity.internalServerError().build();
     }
 
     // @RequestMapping(path = {"user/{username}","/"}, method = RequestMethod.DELETE, consumes =

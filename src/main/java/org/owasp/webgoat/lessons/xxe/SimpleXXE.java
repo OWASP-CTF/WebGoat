@@ -5,12 +5,12 @@
 package org.owasp.webgoat.lessons.xxe;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
-import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 import static org.springframework.http.MediaType.ALL_VALUE;
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
-import org.apache.commons.exec.OS;
-import org.apache.commons.lang3.exception.ExceptionUtils;
+import jakarta.xml.bind.JAXBException;
+import javax.xml.stream.XMLStreamException;
+import lombok.extern.slf4j.Slf4j;
 import org.owasp.webgoat.container.CurrentUser;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
+@Slf4j
 @RestController
 @AssignmentHints({
   "xxe.hints.simple.xxe.1",
@@ -34,11 +35,6 @@ import org.springframework.web.bind.annotation.RestController;
 })
 public class SimpleXXE implements AssignmentEndpoint {
 
-  private static final String[] DEFAULT_LINUX_DIRECTORIES = {"usr", "etc", "var"};
-  private static final String[] DEFAULT_WINDOWS_DIRECTORIES = {
-    "Windows", "Program Files (x86)", "Program Files", "pagefile.sys"
-  };
-
   private final CommentsCache comments;
 
   public SimpleXXE(CommentsCache comments) {
@@ -49,29 +45,13 @@ public class SimpleXXE implements AssignmentEndpoint {
   @ResponseBody
   public AttackResult createNewComment(
       @RequestBody String commentStr, @CurrentUser WebGoatUser user) {
-    String error = "";
     try {
-      var comment = comments.parseXml(commentStr, false);
+      var comment = comments.parseXml(commentStr, true);
       comments.addComment(comment, user, false);
-      if (checkSolution(comment)) {
-        return success(this).build();
-      }
-    } catch (Exception e) {
-      error = ExceptionUtils.getStackTrace(e);
+    } catch (XMLStreamException | JAXBException e) {
+      log.warn("Rejected invalid XML comment: {}", e.getClass().getSimpleName());
     }
-    return failed(this).output(error).build();
-  }
-
-  private boolean checkSolution(Comment comment) {
-    String[] directoriesToCheck =
-        OS.isFamilyMac() || OS.isFamilyUnix()
-            ? DEFAULT_LINUX_DIRECTORIES
-            : DEFAULT_WINDOWS_DIRECTORIES;
-    boolean success = false;
-    for (String directory : directoriesToCheck) {
-      success |= org.apache.commons.lang3.StringUtils.contains(comment.getText(), directory);
-    }
-    return success;
+    return failed(this).build();
   }
 
   @RequestMapping(
