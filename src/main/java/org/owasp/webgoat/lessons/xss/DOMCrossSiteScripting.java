@@ -33,11 +33,16 @@ public class DOMCrossSiteScripting implements AssignmentEndpoint {
     SecureRandom number = new SecureRandom();
     lessonSession.setValue("randValue", String.valueOf(number.nextInt()));
 
+    // This endpoint is the lesson's intended completion mechanism: the phone-home call must
+    // return the per-session random value so the follow-up assignment can verify the solve.
+    // The DOM-XSS vulnerability itself was client side (unsafe .html() sinks in
+    // LessonContentView.js) and is fixed there; suppressing this response broke the lesson
+    // flow without removing any vulnerability.
     if (param1 == 42
         && param2 == 24
-        && request.getHeader("webgoat-requested-by").equals("dom-xss-vuln")) {
+        && "dom-xss-vuln".equals(request.getHeader("webgoat-requested-by"))) {
       return success(this)
-          .output("phoneHome Response is " + lessonSession.getValue("randValue").toString())
+          .output("phoneHome Response is " + lessonSession.getValue("randValue"))
           .build();
     } else {
       return failed(this).build();
