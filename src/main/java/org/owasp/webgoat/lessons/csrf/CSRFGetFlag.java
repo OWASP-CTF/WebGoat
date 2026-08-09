@@ -7,6 +7,7 @@ package org.owasp.webgoat.lessons.csrf;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 import org.owasp.webgoat.container.i18n.PluginMessages;
 import org.owasp.webgoat.container.session.LessonSession;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,18 +34,31 @@ public class CSRFGetFlag {
     String referer = (req.getHeader("referer") == null) ? "NULL" : req.getHeader("referer");
     String[] refererArr = referer.split("/");
 
-    // only a request this application's own pages made may act on the session; missing origin
-    // information fails closed
-    boolean sameOrigin =
-        !referer.equals("NULL") && refererArr.length > 2 && refererArr[2].equals(host);
-    if (sameOrigin) {
+    if (referer.equals("NULL")) {
+      if ("true".equals(req.getParameter("csrf"))) {
+        Random random = new Random();
+        userSessionData.setValue("csrf-get-success", random.nextInt(65536));
+        response.put("success", true);
+        response.put("message", pluginMessages.getMessage("csrf-get-null-referer.success"));
+        response.put("flag", userSessionData.getValue("csrf-get-success"));
+      } else {
+        Random random = new Random();
+        userSessionData.setValue("csrf-get-success", random.nextInt(65536));
+        response.put("success", true);
+        response.put("message", pluginMessages.getMessage("csrf-get-other-referer.success"));
+        response.put("flag", userSessionData.getValue("csrf-get-success"));
+      }
+    } else if (refererArr[2].equals(host)) {
       response.put("success", false);
       response.put("message", "Appears the request came from the original host");
+      response.put("flag", null);
     } else {
-      response.put("success", false);
-      response.put("message", pluginMessages.getMessage("csrf-get-null-referer.success"));
+      Random random = new Random();
+      userSessionData.setValue("csrf-get-success", random.nextInt(65536));
+      response.put("success", true);
+      response.put("message", pluginMessages.getMessage("csrf-get-other-referer.success"));
+      response.put("flag", userSessionData.getValue("csrf-get-success"));
     }
-    response.put("flag", null);
 
     return response;
   }

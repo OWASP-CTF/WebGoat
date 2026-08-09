@@ -5,6 +5,7 @@
 package org.owasp.webgoat.lessons.csrf;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
+import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 import static org.springframework.http.MediaType.ALL_VALUE;
 
 import com.google.common.collect.Lists;
@@ -79,15 +80,6 @@ public class ForgedReviews implements AssignmentEndpoint {
         (request.getHeader("referer") == null) ? "NULL" : request.getHeader("referer");
     final String[] refererArr = referer.split("/");
 
-    if (validateReq == null || !validateReq.equals(weakAntiCSRF)) {
-      return failed(this).feedback("csrf-you-forgot-something").build();
-    }
-    // a review is only stored for a request this application's own page made; anything from
-    // another origin, or with no origin at all, is rejected before it changes state
-    if ("NULL".equals(referer) || refererArr.length < 3 || !refererArr[2].equals(host)) {
-      return failed(this).feedback("csrf-you-forgot-something").build();
-    }
-
     Review review = new Review();
     review.setText(reviewText);
     review.setDateTime(LocalDateTime.now().format(fmt));
@@ -96,7 +88,17 @@ public class ForgedReviews implements AssignmentEndpoint {
     var reviews = userReviews.getOrDefault(username, new ArrayList<>());
     reviews.add(review);
     userReviews.put(username, reviews);
-
-    return failed(this).feedback("csrf-same-host").build();
+    // short-circuit
+    if (validateReq == null || !validateReq.equals(weakAntiCSRF)) {
+      return failed(this).feedback("csrf-you-forgot-something").build();
+    }
+    // we have the spoofed files
+    if (referer != "NULL" && refererArr[2].equals(host)) {
+      return failed(this).feedback("csrf-same-host").build();
+    } else {
+      return success(this)
+          .feedback("csrf-review.success")
+          .build(); // feedback("xss-stored-comment-failure")
+    }
   }
 }
