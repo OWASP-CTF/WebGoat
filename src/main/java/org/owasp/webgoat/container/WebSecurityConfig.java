@@ -57,6 +57,10 @@ public class WebSecurityConfig {
               oidc.defaultSuccessUrl("/login-oauth.mvc");
               oidc.loginPage("/login");
             })
+        // A session that existed before sign in must not survive it. Without this the identifier a
+        // caller held while anonymous keeps working once somebody authenticates on it.
+        .sessionManagement(
+            session -> session.sessionFixation(fixation -> fixation.migrateSession()))
         .logout(logout -> logout.deleteCookies("JSESSIONID").invalidateHttpSession(true))
         .csrf(csrf -> csrf.disable())
         .headers(headers -> headers.disable())
