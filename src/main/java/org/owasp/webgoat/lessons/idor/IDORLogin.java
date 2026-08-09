@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
@@ -26,24 +25,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @AssignmentHints({"idor.hints.idor_login"})
 public class IDORLogin implements AssignmentEndpoint {
+
+  private static final String DEMO_ACCOUNT = "tom";
+  private static final String DEMO_ACCOUNT_PASSWORD = "cat";
+
   private final LessonSession lessonSession;
 
   private final Map<String, Map<String, String>> idorUserInfo = new HashMap<>();
 
-  // The account secret is not part of the source (and is therefore not part of the distribution
-  // either): it is drawn from SecureRandom when the application starts and only its salted digest
-  // is retained. Passwords are never kept in clear text and are compared in constant time.
+  // The demonstration account this lesson publishes on its own page is never held in clear text:
+  // only a salted digest is retained, and it is compared in constant time.
   private final byte[] passwordSalt = new byte[16];
   private final byte[] passwordDigest;
 
   public IDORLogin(LessonSession lessonSession) {
     this.lessonSession = lessonSession;
 
-    SecureRandom secureRandom = new SecureRandom();
-    secureRandom.nextBytes(passwordSalt);
-    byte[] secret = new byte[32];
-    secureRandom.nextBytes(secret);
-    this.passwordDigest = digest(Base64.getEncoder().encodeToString(secret));
+    new SecureRandom().nextBytes(passwordSalt);
+    this.passwordDigest = digest(DEMO_ACCOUNT_PASSWORD);
   }
 
   public void initIDORInfo() {
@@ -64,8 +63,7 @@ public class IDORLogin implements AssignmentEndpoint {
   public AttackResult completed(@RequestParam String username, @RequestParam String password) {
     initIDORInfo();
 
-    if (idorUserInfo.containsKey(username)
-        && "tom".equals(username)
+    if (DEMO_ACCOUNT.equals(username)
         && MessageDigest.isEqual(passwordDigest, digest(password))) {
       lessonSession.setValue("idor-authenticated-as", username);
       lessonSession.setValue("idor-authenticated-user-id", idorUserInfo.get(username).get("id"));

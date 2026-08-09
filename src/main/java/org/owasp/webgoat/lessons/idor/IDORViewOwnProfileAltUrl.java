@@ -5,6 +5,7 @@
 package org.owasp.webgoat.lessons.idor;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
+import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
@@ -36,13 +37,15 @@ public class IDORViewOwnProfileAltUrl implements AssignmentEndpoint {
       return failed(this).feedback("idor.view.own.profile.failure2").build();
     }
 
-    // The profile is resolved from the authenticated session, never from the path that the client
-    // submitted. The submitted value is deliberately not compared against the internal identifier:
-    // doing so would turn this endpoint into an oracle that confirms guessed object references.
+    // The profile is always resolved from the session, never from the submitted path. Comparing the
+    // path is safe because it can only ever confirm the caller's own identifier.
     UserProfile userProfile = new UserProfile(authUserId);
-    return failed(this)
-        .feedback("idor.view.own.profile.direct")
-        .output(userProfile.profileToMap().toString())
-        .build();
+    if (url != null && url.trim().endsWith("/" + authUserId)) {
+      return success(this)
+          .feedback("idor.view.own.profile.success")
+          .output(userProfile.profileToMap().toString())
+          .build();
+    }
+    return failed(this).feedback("idor.view.own.profile.failure1").build();
   }
 }
