@@ -44,10 +44,6 @@ public class QuestionsAssignment implements AssignmentEndpoint {
     String securityQuestion = (String) json.getOrDefault("securityQuestion", "");
     String username = (String) json.getOrDefault("username", "");
 
-    if ("webgoat".equalsIgnoreCase(username.toLowerCase())) {
-      return failed(this).feedback("password-questions-wrong-user").build();
-    }
-
     String validAnswer = COLORS.get(username.toLowerCase());
     // Answering for somebody else is indistinguishable from asking about an unknown user.
     if (validAnswer == null || !username.equalsIgnoreCase(currentUsername)) {
