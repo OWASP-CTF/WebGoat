@@ -7,8 +7,6 @@ package org.owasp.webgoat.lessons.hijacksession.cas;
 import java.util.LinkedList;
 import java.util.Queue;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
@@ -25,7 +23,6 @@ public class HijackSessionAuthenticationProvider implements AuthenticationProvid
   private Queue<String> sessions = new LinkedList<>();
   protected static final int MAX_SESSIONS = 50;
 
-  private static final DoublePredicate PROBABILITY_DOUBLE_PREDICATE = pr -> pr < 0.75;
   // Drawn from SecureRandom, so an identifier carries no counter or timestamp to extrapolate from
   private static final Supplier<String> GENERATE_SESSION_ID = () -> UUID.randomUUID().toString();
   public static final Supplier<Authentication> AUTHENTICATION_SUPPLIER =
@@ -43,21 +40,19 @@ public class HijackSessionAuthenticationProvider implements AuthenticationProvid
       return authentication;
     }
 
+    // A session is issued to the caller that presented credentials, and only that caller holds it.
+    // Sessions used to be minted for nobody on a quarter of all calls and left in the pool, so any
+    // caller who arrived at one of those identifiers was signed in as somebody else.
     if (StringUtils.isEmpty(authentication.getId())) {
       authentication.setId(GENERATE_SESSION_ID.get());
+      if (StringUtils.isNotEmpty(authentication.getName())
+          && authentication.getCredentials() != null) {
+        authentication.setAuthenticated(true);
+        addSession(authentication.getId());
+      }
     }
-
-    authorizedUserAutoLogin();
 
     return authentication;
-  }
-
-  protected void authorizedUserAutoLogin() {
-    if (!PROBABILITY_DOUBLE_PREDICATE.test(ThreadLocalRandom.current().nextDouble())) {
-      Authentication authentication = AUTHENTICATION_SUPPLIER.get();
-      authentication.setAuthenticated(true);
-      addSession(authentication.getId());
-    }
   }
 
   protected boolean addSession(String sessionId) {
