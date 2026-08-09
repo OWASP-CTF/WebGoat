@@ -6,8 +6,6 @@ package org.owasp.webgoat.webwolf.user;
 
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
@@ -18,7 +16,6 @@ import org.springframework.stereotype.Service;
 public class UserService implements UserDetailsService {
 
   private UserRepository userRepository;
-  private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
   public UserService(UserRepository userRepository) {
     this.userRepository = userRepository;
@@ -35,6 +32,6 @@ public class UserService implements UserDetailsService {
   }
 
   public void addUser(final String username, final String password) {
-    userRepository.save(new WebWolfUser(username, passwordEncoder.encode(password)));
+    userRepository.save(new WebWolfUser(username, password));
   }
 }

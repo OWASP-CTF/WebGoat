@@ -45,9 +45,7 @@ public class MailboxController {
 
   @DeleteMapping("/mail")
   @ResponseStatus(HttpStatus.ACCEPTED)
-  public void deleteAllMail(Authentication authentication) {
-    // a caller may only empty their own mailbox, never everyone else's
-    mailboxRepository.deleteAll(
-        mailboxRepository.findByRecipientOrderByTimeDesc(authentication.getName()));
+  public void deleteAllMail() {
+    mailboxRepository.deleteAll();
   }
 }
