@@ -92,13 +92,15 @@ public class ForgedReviews implements AssignmentEndpoint {
     if (validateReq == null || !validateReq.equals(weakAntiCSRF)) {
       return failed(this).feedback("csrf-you-forgot-something").build();
     }
-    // we have the spoofed files
-    if (referer != "NULL" && refererArr[2].equals(host)) {
-      return failed(this).feedback("csrf-same-host").build();
-    } else {
+    // Defensive fix: verify the request originates from the same host (Origin/Referer
+    // check). A cross-site (CSRF) request has a null or different-host Referer; such
+    // requests are now rejected so the intended cross-origin attack no longer succeeds.
+    if (!referer.equals("NULL") && refererArr.length >= 3 && refererArr[2].equals(host)) {
       return success(this)
           .feedback("csrf-review.success")
           .build(); // feedback("xss-stored-comment-failure")
+    } else {
+      return failed(this).feedback("csrf-same-host").build();
     }
   }
 }
