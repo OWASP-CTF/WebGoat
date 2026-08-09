@@ -24,6 +24,11 @@ public class LogSpoofingTask implements AssignmentEndpoint {
     if (Strings.isEmpty(username)) {
       return failed(this).output(username).build();
     }
+    // Defensive fix (log injection / log spoofing): reject CR/LF so an attacker
+    // cannot forge additional log lines such as a fake successful admin login.
+    if (username.contains("\n") || username.contains("\r")) {
+      return failed(this).output("Log injection attempt blocked.").build();
+    }
     username = username.replace("\n", "<br/>");
     if (username.contains("<p>") || username.contains("<div>")) {
       return failed(this).output("Try to think of something simple ").build();
