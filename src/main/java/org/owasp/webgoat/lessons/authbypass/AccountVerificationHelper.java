@@ -60,15 +60,20 @@ public class AccountVerificationHelper {
       return false;
     }
 
-    if (submittedQuestions.containsKey("secQuestion0")
-        && !submittedQuestions
+    // Each check below only fired when its expected key was present, so submitting the right
+    // NUMBER of answers under different key names (e.g. "foo"/"bar" instead of "secQuestion0"/
+    // "secQuestion1") satisfied the size check, skipped both containsKey-gated blocks entirely,
+    // and fell through to success without a single answer ever being compared. Require both
+    // expected keys to be present and correct.
+    if (!submittedQuestions.containsKey("secQuestion0")
+        || !submittedQuestions
             .get("secQuestion0")
             .equals(secQuestionStore.get(verifyUserId).get("secQuestion0"))) {
       return false;
     }
 
-    if (submittedQuestions.containsKey("secQuestion1")
-        && !submittedQuestions
+    if (!submittedQuestions.containsKey("secQuestion1")
+        || !submittedQuestions
             .get("secQuestion1")
             .equals(secQuestionStore.get(verifyUserId).get("secQuestion1"))) {
       return false;
