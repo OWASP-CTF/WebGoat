@@ -33,11 +33,13 @@ public class IDORViewOwnProfile {
         // going to use session auth to view this one
         String authUserId = (String) userSessionData.getValue("idor-authenticated-user-id");
         UserProfile userProfile = new UserProfile(authUserId);
-        details.put("userId", userProfile.getUserId());
+        // Only the attributes that are actually meant to be shown on the profile page belong in
+        // this payload. userId is the direct-object-reference an attacker would fuzz/enumerate,
+        // and role drives authorization decisions server-side; neither should ever round-trip to
+        // the browser where it can be read out of the raw JSON response and reused elsewhere.
         details.put("name", userProfile.getName());
         details.put("color", userProfile.getColor());
         details.put("size", userProfile.getSize());
-        details.put("role", userProfile.getRole());
       } else {
         details.put(
             "error",

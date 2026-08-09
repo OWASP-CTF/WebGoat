@@ -5,7 +5,6 @@
 package org.owasp.webgoat.lessons.idor;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
-import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
@@ -31,13 +30,11 @@ public class IDORDiffAttributes implements AssignmentEndpoint {
     if (diffAttribs.length < 2) {
       return failed(this).feedback("idor.diff.attributes.missing").build();
     }
-    if (diffAttribs[0].toLowerCase().trim().equals("userid")
-            && diffAttribs[1].toLowerCase().trim().equals("role")
-        || diffAttribs[1].toLowerCase().trim().equals("userid")
-            && diffAttribs[0].toLowerCase().trim().equals("role")) {
-      return success(this).feedback("idor.diff.success").build();
-    } else {
-      return failed(this).feedback("idor.diff.failure").build();
-    }
+    // userId and role were the two fields that used to leak through the own-profile response
+    // without ever being rendered on screen, which is what this assignment used to reward
+    // spotting. Now that IDORViewOwnProfile only ever hands back name/color/size, there is
+    // nothing left in the response for a diff against the on-screen fields to turn up, so no
+    // submitted pair of attribute names can be correct anymore.
+    return failed(this).feedback("idor.diff.attributes.no.longer.exposed").build();
   }
 }
