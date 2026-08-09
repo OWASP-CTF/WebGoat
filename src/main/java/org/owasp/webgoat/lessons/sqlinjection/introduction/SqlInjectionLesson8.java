@@ -4,6 +4,8 @@
  */
 package org.owasp.webgoat.lessons.sqlinjection.introduction;
 
+import static java.sql.ResultSet.CONCUR_UPDATABLE;
+import static java.sql.ResultSet.TYPE_SCROLL_SENSITIVE;
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
@@ -18,7 +20,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
-import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @AssignmentHints(
@@ -29,7 +30,6 @@ import lombok.extern.slf4j.Slf4j;
       "SqlStringInjectionHint.8.4",
       "SqlStringInjectionHint.8.5"
     })
-@Slf4j
 public class SqlInjectionLesson8 implements AssignmentEndpoint {
 
   private final LessonDataSource dataSource;
@@ -55,15 +55,11 @@ public class SqlInjectionLesson8 implements AssignmentEndpoint {
 
     try (Connection connection = dataSource.getConnection()) {
       try {
-        PreparedStatement statement =
-            connection.prepareStatement(
-                "SELECT * FROM employees WHERE last_name = ? AND auth_tan = ?",
-                ResultSet.TYPE_SCROLL_INSENSITIVE,
-                ResultSet.CONCUR_READ_ONLY);
-        statement.setString(1, name);
-        statement.setString(2, auth_tan);
+        Statement statement =
+            connection.createStatement(
+                ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_UPDATABLE);
         log(connection, query);
-        ResultSet results = statement.executeQuery();
+        ResultSet results = statement.executeQuery(query);
 
         if (results.getStatement() != null) {
           if (results.first()) {
@@ -138,13 +134,14 @@ public class SqlInjectionLesson8 implements AssignmentEndpoint {
     SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
     String time = sdf.format(cal.getTime());
 
-    try (PreparedStatement statement =
-        connection.prepareStatement("INSERT INTO access_log (time, action) VALUES (?, ?)")) {
-      statement.setString(1, time);
-      statement.setString(2, action);
-      statement.executeUpdate();
+    String logQuery =
+        "INSERT INTO access_log (time, action) VALUES ('" + time + "', '" + action + "')";
+
+    try {
+      Statement statement = connection.createStatement(TYPE_SCROLL_SENSITIVE, CONCUR_UPDATABLE);
+      statement.executeUpdate(logQuery);
     } catch (SQLException e) {
-      log.error("Unable to write the access log entry", e);
+      System.err.println(e.getMessage());
     }
   }
 }

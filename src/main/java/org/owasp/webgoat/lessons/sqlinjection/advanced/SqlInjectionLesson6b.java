@@ -10,8 +10,8 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
-import lombok.extern.slf4j.Slf4j;
 import org.owasp.webgoat.container.LessonDataSource;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 
-@Slf4j
 @RestController
 public class SqlInjectionLesson6b implements AssignmentEndpoint {
   private final LessonDataSource dataSource;
@@ -39,21 +38,27 @@ public class SqlInjectionLesson6b implements AssignmentEndpoint {
     }
   }
 
-  // no fallback value: the seeded default is the account name printed on the lesson page, so a
-  // failed lookup would otherwise hand out the answer
   protected String getPassword() {
+    String password = "dave";
     try (Connection connection = dataSource.getConnection()) {
       String query = "SELECT password FROM user_system_data WHERE user_name = 'dave'";
-      Statement statement =
-          connection.createStatement(ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
-      ResultSet results = statement.executeQuery(query);
+      try {
+        Statement statement =
+            connection.createStatement(
+                ResultSet.TYPE_SCROLL_INSENSITIVE, ResultSet.CONCUR_READ_ONLY);
+        ResultSet results = statement.executeQuery(query);
 
-      if (results != null && results.first()) {
-        return results.getString("password");
+        if (results != null && results.first()) {
+          password = results.getString("password");
+        }
+      } catch (SQLException sqle) {
+        sqle.printStackTrace();
+        // do nothing
       }
     } catch (Exception e) {
-      log.error("Unable to read the password for 'dave'", e);
+      e.printStackTrace();
+      // do nothing
     }
-    return null;
+    return (password);
   }
 }
