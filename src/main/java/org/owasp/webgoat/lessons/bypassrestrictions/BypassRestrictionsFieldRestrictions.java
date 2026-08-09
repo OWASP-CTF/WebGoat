@@ -25,19 +25,23 @@ public class BypassRestrictionsFieldRestrictions implements AssignmentEndpoint {
       @RequestParam String checkbox,
       @RequestParam String shortInput,
       @RequestParam String readOnlyInput) {
-    if (select.equals("option1") || select.equals("option2")) {
+    // Defensive fix: re-validate on the server the same restrictions the client-side
+    // controls were meant to enforce. Any value outside the allowed set is a bypass
+    // attempt and is rejected, so tampering with the client-side controls can no
+    // longer be rewarded.
+    if (!select.equals("option1") && !select.equals("option2")) {
       return failed(this).build();
     }
-    if (radio.equals("option1") || radio.equals("option2")) {
+    if (!radio.equals("option1") && !radio.equals("option2")) {
       return failed(this).build();
     }
-    if (checkbox.equals("on") || checkbox.equals("off")) {
+    if (!checkbox.equals("on") && !checkbox.equals("off")) {
       return failed(this).build();
     }
-    if (shortInput.length() <= 5) {
+    if (shortInput.length() > 5) {
       return failed(this).build();
     }
-    if ("change".equals(readOnlyInput)) {
+    if (!"change".equals(readOnlyInput)) {
       return failed(this).build();
     }
     return success(this).build();
