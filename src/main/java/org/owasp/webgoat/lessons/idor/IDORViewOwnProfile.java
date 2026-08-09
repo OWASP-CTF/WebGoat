@@ -29,7 +29,8 @@ public class IDORViewOwnProfile {
   public Map<String, Object> invoke() {
     Map<String, Object> details = new HashMap<>();
     try {
-      if (userSessionData.getValue("idor-authenticated-as").equals("tom")) {
+      Object authenticatedAs = userSessionData.getValue("idor-authenticated-as");
+      if (authenticatedAs != null && authenticatedAs.equals("tom")) {
         // going to use session auth to view this one
         String authUserId = (String) userSessionData.getValue("idor-authenticated-user-id");
         UserProfile userProfile = new UserProfile(authUserId);
