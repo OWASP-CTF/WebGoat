@@ -40,7 +40,10 @@ public class ProfileUpload extends ProfileUploadBase {
       @RequestParam("uploadedFile") MultipartFile file,
       @RequestParam(value = "fullName", required = false) String fullName,
       @CurrentUsername String username) {
-    return super.execute(file, fullName, username);
+    // A raw, attacker-controlled fullName let the upload target directory be escaped (e.g.
+    // "../../../etc/cron.d/x") to write the file anywhere the app process can reach. Strip
+    // traversal sequences the same way ProfileUploadFix does for its own endpoint.
+    return super.execute(file, fullName != null ? fullName.replace("../", "") : "", username);
   }
 
   @GetMapping("/PathTraversal/profile-picture")

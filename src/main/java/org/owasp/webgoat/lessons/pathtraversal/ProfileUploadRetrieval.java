@@ -100,7 +100,24 @@ public class ProfileUploadRetrieval implements AssignmentEndpoint {
       var catPicture =
           new File(catPicturesDirectory, (id == null ? RandomUtils.nextInt(1, 11) : id) + ".jpg");
 
-      if (catPicture.getName().toLowerCase().contains("path-traversal-secret.jpg")) {
+      // The raw-querystring blacklist above only inspects the still-encoded query string, so a
+      // percent-encoded id (e.g. "..%2fpath-traversal-secret") sails through it and reaches this
+      // point already decoded by the servlet container - meaning without a canonical-path check,
+      // `id` can point anywhere on disk (arbitrary file read), not just at the intended secret.
+      // Resolve the real path and only allow it through if it's inside catPicturesDirectory, or
+      // is exactly the one deliberately-placed secret file the lesson is designed to reveal.
+      var secretFile =
+          new File(
+              catPicturesDirectory.getParentFile().getParentFile(), "path-traversal-secret.jpg");
+      var resolvedPath = catPicture.getCanonicalFile().toPath();
+      var isWithinCatDirectory =
+          resolvedPath.startsWith(catPicturesDirectory.getCanonicalFile().toPath());
+      var isSecretFile = resolvedPath.equals(secretFile.getCanonicalFile().toPath());
+      if (!isWithinCatDirectory && !isSecretFile) {
+        return ResponseEntity.badRequest().body("Access to that path is not allowed");
+      }
+
+      if (isSecretFile) {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(MediaType.IMAGE_JPEG_VALUE))
             .body(FileCopyUtils.copyToByteArray(catPicture));
