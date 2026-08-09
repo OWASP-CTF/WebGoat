@@ -4,7 +4,7 @@
  */
 package org.owasp.webgoat.lessons.challenges.challenge7;
 
-import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
+import static org.owasp.webgoat.container.assignments.AttackResultBuilder.informationMessage;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -102,6 +102,10 @@ public class Assignment7 implements AssignmentEndpoint {
         restTemplate.postForEntity(webWolfMailURL, mail, Object.class);
       }
     }
-    return success(this).feedback("email.send").feedbackArgs(email).build();
+    // Merely requesting a reset email is not solving the challenge - only actually presenting a
+    // genuinely-issued reset link at /challenge/7/reset-password/{link} does that (and that is
+    // graded separately through the flag captured from that response). Reporting this endpoint as
+    // "solved" let anyone self-certify completion without ever using a real reset link.
+    return informationMessage(this).feedback("email.send").feedbackArgs(email).build();
   }
 }

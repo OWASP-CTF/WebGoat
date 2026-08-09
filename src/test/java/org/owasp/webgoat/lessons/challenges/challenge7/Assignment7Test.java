@@ -48,12 +48,13 @@ class Assignment7Test extends LessonTest {
   @Test
   @DisplayName("Send password reset link test")
   void sendPasswordResetLinkTest() throws Exception {
+    // Requesting the email is not the challenge - it must not self-report completion.
     ResultActions result =
         mockMvc.perform(
             MockMvcRequestBuilders.post(CHALLENGE_PATH)
                 .param("email", "webgoat@webgoat-cloud.net"));
     result.andExpect(status().isOk());
-    result.andExpect(jsonPath("$.lessonCompleted", CoreMatchers.is(true)));
+    result.andExpect(jsonPath("$.lessonCompleted", CoreMatchers.is(false)));
   }
 
   @Test
