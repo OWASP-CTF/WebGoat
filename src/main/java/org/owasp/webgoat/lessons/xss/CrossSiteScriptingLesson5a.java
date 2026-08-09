@@ -9,6 +9,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.succes
 
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import org.apache.commons.text.StringEscapeUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -60,9 +61,15 @@ public class CrossSiteScriptingLesson5a implements AssignmentEndpoint {
             + QTY4.intValue() * 299.99;
 
     userSessionData.setValue("xss-reflected1-complete", "false");
+    // field1 is attacker-controlled and gets reflected straight into the DOM by the
+    // client (LessonContentView.js renders "output" via jQuery .html()). HTML-escape it
+    // here so any markup/script it contains is displayed as inert text instead of being
+    // parsed by the browser -- this is a DOM-based reflected XSS sink otherwise. The
+    // lesson's own success/failure detection below still runs against the raw, un-escaped
+    // field1 so the intended "submit <script>alert(...)</script>" teaching flow is unaffected.
     StringBuilder cart = new StringBuilder();
     cart.append("Thank you for shopping at WebGoat. <br />Your support is appreciated<hr />");
-    cart.append("<p>We have charged credit card:" + field1 + "<br />");
+    cart.append("<p>We have charged credit card:" + StringEscapeUtils.escapeHtml4(field1) + "<br />");
     cart.append("                             ------------------- <br />");
     cart.append("                               $" + totalSale);
 
