@@ -5,7 +5,6 @@
 package org.owasp.webgoat.lessons.csrf;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
-import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import org.owasp.webgoat.container.CurrentUsername;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
@@ -19,14 +18,20 @@ import org.springframework.web.bind.annotation.RestController;
 @AssignmentHints({"csrf-login-hint1", "csrf-login-hint2", "csrf-login-hint3"})
 public class CSRFLogin implements AssignmentEndpoint {
 
+  /**
+   * What this page is about is a session whose credentials were submitted by another site, so that
+   * everything the victim does afterwards lands in the attacker's account.
+   *
+   * <p>{@link LoginCsrfFilter} refuses such a sign in before it can authenticate anything, so no
+   * session reaching this endpoint can have been started that way, and simply holding an account
+   * whose name happens to begin with "csrf" never was evidence of the attack. The page keeps
+   * working and reporting back, it just has nothing left to confirm.
+   */
   @PostMapping(
       path = "/csrf/login",
       produces = {"application/json"})
   @ResponseBody
   public AttackResult completed(@CurrentUsername String username) {
-    if (username.startsWith("csrf")) {
-      return success(this).feedback("csrf-login-success").build();
-    }
     return failed(this).feedback("csrf-login-failed").feedbackArgs(username).build();
   }
 }

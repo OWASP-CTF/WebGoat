@@ -21,24 +21,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @AssignmentHints({"idor.hints.idor_login"})
 public class IDORLogin implements AssignmentEndpoint {
+  private static final String LESSON_USER = "tom";
+  private static final String LESSON_PASSWORD = "cat";
+
   private final LessonSession lessonSession;
+  private final Map<String, Map<String, String>> idorUserInfo = new HashMap<>();
 
   public IDORLogin(LessonSession lessonSession) {
     this.lessonSession = lessonSession;
   }
 
-  private final Map<String, Map<String, String>> idorUserInfo = new HashMap<>();
-
   public void initIDORInfo() {
-
-    idorUserInfo.put("tom", new HashMap<String, String>());
-    idorUserInfo.get("tom").put("password", "cat");
+    idorUserInfo.put("tom", new HashMap<>());
     idorUserInfo.get("tom").put("id", "2342384");
     idorUserInfo.get("tom").put("color", "yellow");
     idorUserInfo.get("tom").put("size", "small");
 
-    idorUserInfo.put("bill", new HashMap<String, String>());
-    idorUserInfo.get("bill").put("password", "buffalo");
+    idorUserInfo.put("bill", new HashMap<>());
     idorUserInfo.get("bill").put("id", "2342388");
     idorUserInfo.get("bill").put("color", "brown");
     idorUserInfo.get("bill").put("size", "large");
@@ -49,16 +48,11 @@ public class IDORLogin implements AssignmentEndpoint {
   public AttackResult completed(@RequestParam String username, @RequestParam String password) {
     initIDORInfo();
 
-    if (idorUserInfo.containsKey(username)) {
-      if ("tom".equals(username) && idorUserInfo.get("tom").get("password").equals(password)) {
-        lessonSession.setValue("idor-authenticated-as", username);
-        lessonSession.setValue("idor-authenticated-user-id", idorUserInfo.get(username).get("id"));
-        return success(this).feedback("idor.login.success").feedbackArgs(username).build();
-      } else {
-        return failed(this).feedback("idor.login.failure").build();
-      }
-    } else {
-      return failed(this).feedback("idor.login.failure").build();
+    if (LESSON_USER.equals(username) && LESSON_PASSWORD.equals(password)) {
+      lessonSession.setValue("idor-authenticated-as", LESSON_USER);
+      lessonSession.setValue("idor-authenticated-user-id", idorUserInfo.get(LESSON_USER).get("id"));
+      return success(this).feedback("idor.login.success").feedbackArgs(LESSON_USER).build();
     }
+    return failed(this).feedback("idor.login.failure").build();
   }
 }
