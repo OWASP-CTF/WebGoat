@@ -35,10 +35,11 @@ public class SSRFTask1 implements AssignmentEndpoint {
                 + " height=\"25%\">");
         return failed(this).feedback("ssrf.tom").output(html.toString()).build();
       } else if (url.matches("images/jerry\\.png")) {
-        html.append(
-            "<img class=\"image\" alt=\"Jerry\" src=\"images/jerry.png\" width=\"25%\""
-                + " height=\"25%\">");
-        return success(this).feedback("ssrf.success").output(html.toString()).build();
+        // Defensive fix (SSRF): jerry.png is not the resource this page is
+        // authorized to render. Reject the redirected/unauthorized target
+        // instead of serving it, so tampering with the URL no longer succeeds.
+        html.append("<img class=\"image\" alt=\"Silly Cat\" src=\"images/cat.jpg\">");
+        return failed(this).feedback("ssrf.failure").output(html.toString()).build();
       } else {
         html.append("<img class=\"image\" alt=\"Silly Cat\" src=\"images/cat.jpg\">");
         return failed(this).feedback("ssrf.failure").output(html.toString()).build();
