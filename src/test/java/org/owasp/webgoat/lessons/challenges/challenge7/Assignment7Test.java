@@ -5,7 +5,6 @@
 package org.owasp.webgoat.lessons.challenges.challenge7;
 
 import static org.hamcrest.Matchers.equalTo;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +32,8 @@ class Assignment7Test extends LessonTest {
   @Test
   @DisplayName("Reset password test")
   void resetPasswordTest() throws Exception {
+    // Neither an arbitrary guess nor the formerly hardcoded admin link is accepted anymore -
+    // only a link that was actually issued through the send-reset-link flow works.
     ResultActions result =
         mockMvc.perform(MockMvcRequestBuilders.get(RESET_PASSWORD_PATH + "/any"));
     result.andExpect(status().is(equalTo(HttpStatus.I_AM_A_TEAPOT.value())));
@@ -40,8 +41,8 @@ class Assignment7Test extends LessonTest {
     result =
         mockMvc.perform(
             MockMvcRequestBuilders.get(
-                RESET_PASSWORD_PATH + "/" + Assignment7.ADMIN_PASSWORD_LINK));
-    result.andExpect(status().is(equalTo(HttpStatus.ACCEPTED.value())));
+                RESET_PASSWORD_PATH + "/375afe1104f4a487a73823c50a9292a2"));
+    result.andExpect(status().is(equalTo(HttpStatus.I_AM_A_TEAPOT.value())));
   }
 
   @Test
@@ -56,9 +57,9 @@ class Assignment7Test extends LessonTest {
   }
 
   @Test
-  @DisplayName("git test")
+  @DisplayName("git dump is no longer served")
   void gitTest() throws Exception {
     ResultActions result = mockMvc.perform(MockMvcRequestBuilders.get(GIT_PATH));
-    result.andExpect(content().contentType("application/zip"));
+    result.andExpect(status().isNotFound());
   }
 }

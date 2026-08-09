@@ -119,18 +119,16 @@ public class ChallengeIntegrationTest extends IntegrationTest {
     startLesson("Challenge7");
     cleanMailbox();
 
-    // One should first be able to download git.zip from WebGoat
+    // The .git source dump is no longer served - the endpoint must be gone.
       RestAssured.given()
         .when()
         .relaxedHTTPSValidation()
         .cookie("JSESSIONID", getWebGoatCookie())
         .get(webGoatUrlConfig.url("challenge/7/.git"))
         .then()
-        .statusCode(200)
-        .extract()
-        .asString();
+        .statusCode(404);
 
-    // Should email WebWolf inbox this should give a hint to the link being static
+    // Request a reset link, which should email WebWolf inbox with a freshly generated link
       RestAssured.given()
         .when()
         .relaxedHTTPSValidation()
@@ -142,7 +140,7 @@ public class ChallengeIntegrationTest extends IntegrationTest {
         .extract()
         .asString();
 
-    // Check whether email has been received
+    // Check whether email has been received and pull the actual issued link out of it
     var responseBody =
         RestAssured.given()
             .when()
@@ -156,13 +154,19 @@ public class ChallengeIntegrationTest extends IntegrationTest {
             .asString();
     Assertions.assertThat(responseBody).contains("Hi, you requested a password reset link");
 
-    // Call reset link with admin link
+    java.util.regex.Matcher matcher =
+        java.util.regex.Pattern.compile("challenge/7/reset-password/([^'\"\\\\]+)")
+            .matcher(responseBody);
+    Assertions.assertThat(matcher.find()).isTrue();
+    String issuedLink = matcher.group(1);
+
+    // The genuinely issued link must work
       String result =
         RestAssured.given()
             .when()
             .relaxedHTTPSValidation()
             .cookie("JSESSIONID", getWebGoatCookie())
-            .get(webGoatUrlConfig.url("challenge/7/reset-password/{link}"), "375afe1104f4a487a73823c50a9292a2")
+            .get(webGoatUrlConfig.url("challenge/7/reset-password/{link}"), issuedLink)
             .then()
             .statusCode(HttpStatus.ACCEPTED.value())
             .extract()

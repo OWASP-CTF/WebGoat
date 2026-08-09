@@ -4,22 +4,23 @@
  */
 package org.owasp.webgoat.lessons.challenges.challenge7;
 
+import java.security.SecureRandom;
 import java.util.Random;
 
 /**
- * WARNING: DO NOT CHANGE FILE WITHOUT CHANGING .git contents
- *
  * @author nbaars
  * @since 8/17/17.
  */
 public class PasswordResetLink {
 
   public String createPasswordReset(String username, String key) {
-    Random random = new Random();
-    if (username.equalsIgnoreCase("admin")) {
-      // Admin has a fix reset link
-      random.setSeed(key.length());
-    }
+    // Every reset token, including one issued to an "admin" account, must come from an
+    // unpredictable source. Previously an account named "admin" received a token seeded only
+    // from the (public, guessable) length of the shared key, making that token reproducible by
+    // anyone who knew the algorithm. There must be no special-cased, reproducible seed for any
+    // username - key is retained in the signature for compatibility but no longer used to seed
+    // randomness.
+    Random random = new SecureRandom();
     return scramble(random, scramble(random, scramble(random, MD5.getHashString(username))));
   }
 
