@@ -8,6 +8,7 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.commons.lang3.StringUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 })
 public class HijackSessionAssignment implements AssignmentEndpoint {
   private static final String COOKIE_NAME = "hijack_cookie";
+  private static final String ISSUED_COOKIE_ATTRIBUTE = "hijack_cookie_issued";
 
   private final HijackSessionAuthenticationProvider provider;
 
@@ -50,6 +52,7 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
       @RequestParam String username,
       @RequestParam String password,
       @CookieValue(value = COOKIE_NAME, required = false) String cookieValue,
+      HttpServletRequest request,
       HttpServletResponse response) {
 
     Authentication authentication;
@@ -57,8 +60,13 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
       authentication =
           provider.authenticate(
               Authentication.builder().name(username).credentials(password).build());
+      request.getSession().setAttribute(ISSUED_COOKIE_ATTRIBUTE, authentication.getId());
       setCookie(response, authentication.getId());
     } else {
+      // an identifier only speaks for the client it was handed to, so a borrowed one proves nothing
+      if (!cookieValue.equals(request.getSession().getAttribute(ISSUED_COOKIE_ATTRIBUTE))) {
+        return failed(this).build();
+      }
       authentication = provider.authenticate(Authentication.builder().id(cookieValue).build());
     }
 

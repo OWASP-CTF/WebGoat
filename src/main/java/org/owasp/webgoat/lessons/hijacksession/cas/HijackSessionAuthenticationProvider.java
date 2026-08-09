@@ -6,7 +6,9 @@ package org.owasp.webgoat.lessons.hijacksession.cas;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.LinkedList;
+import java.util.Map;
 import java.util.Queue;
 import java.util.function.DoublePredicate;
 import java.util.function.Supplier;
@@ -23,6 +25,7 @@ import org.springframework.web.context.annotation.ApplicationScope;
 public class HijackSessionAuthenticationProvider implements AuthenticationProvider<Authentication> {
 
   private Queue<String> sessions = new LinkedList<>();
+  private Map<String, String> owners = new HashMap<>();
   protected static final int MAX_SESSIONS = 50;
 
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -45,8 +48,10 @@ public class HijackSessionAuthenticationProvider implements AuthenticationProvid
       return AUTHENTICATION_SUPPLIER.get();
     }
 
+    // an identifier stands for the account it was issued to, so presenting it under another
+    // name proves nothing
     if (StringUtils.isNotEmpty(authentication.getId())
-        && sessions.contains(authentication.getId())) {
+        && owners.getOrDefault(authentication.getId(), "").equals(authentication.getName())) {
       authentication.setAuthenticated(true);
       return authentication;
     }
@@ -64,13 +69,20 @@ public class HijackSessionAuthenticationProvider implements AuthenticationProvid
     if (!PROBABILITY_DOUBLE_PREDICATE.test(RANDOM.nextDouble())) {
       Authentication authentication = AUTHENTICATION_SUPPLIER.get();
       authentication.setAuthenticated(true);
-      addSession(authentication.getId());
+      addSession(authentication.getId(), GENERATE_SESSION_ID.get());
     }
   }
 
   protected boolean addSession(String sessionId) {
+    return addSession(sessionId, null);
+  }
+
+  private boolean addSession(String sessionId, String owner) {
     if (sessions.size() >= MAX_SESSIONS) {
-      sessions.remove();
+      owners.remove(sessions.remove());
+    }
+    if (owner != null) {
+      owners.put(sessionId, owner);
     }
     return sessions.add(sessionId);
   }
