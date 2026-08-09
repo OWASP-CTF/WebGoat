@@ -51,12 +51,14 @@ public class SqlInjectionChallenge implements AssignmentEndpoint {
     if (attackResult == null) {
 
       try (Connection connection = dataSource.getConnection()) {
-        String checkUserQuery =
-            "select userid from sql_challenge_users where userid = '" + username + "'";
-        Statement statement = connection.createStatement();
-        ResultSet resultSet = statement.executeQuery(checkUserQuery);
+        PreparedStatement existingUser =
+            connection.prepareStatement(
+                "select count(*) from sql_challenge_users where userid = ?");
+        existingUser.setString(1, username);
+        ResultSet resultSet = existingUser.executeQuery();
+        resultSet.next();
 
-        if (resultSet.next()) {
+        if (resultSet.getInt(1) > 0) {
           attackResult = failed(this).feedback("user.exists").feedbackArgs(username).build();
         } else {
           PreparedStatement preparedStatement =
