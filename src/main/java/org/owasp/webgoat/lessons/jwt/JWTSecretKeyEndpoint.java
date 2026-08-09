@@ -8,7 +8,6 @@ import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwt;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.impl.TextCodec;
@@ -35,16 +34,14 @@ public class JWTSecretKeyEndpoint implements AssignmentEndpoint {
   public static final String[] SECRETS = {
     "victory", "business", "available", "shipping", "washington"
   };
-  public static final String JWT_SECRET = TextCodec.BASE64.encode(randomSecret());
+  // Which of the published words signs this run's token is drawn from a CSPRNG, so it cannot be
+  // predicted from the start-up time.
+  public static final String JWT_SECRET =
+      TextCodec.BASE64.encode(SECRETS[new SecureRandom().nextInt(SECRETS.length)]);
+
   private static final String WEBGOAT_USER = "WebGoat";
   private static final List<String> expectedClaims =
       List.of("iss", "iat", "exp", "aud", "sub", "username", "Email", "Role");
-
-  private static byte[] randomSecret() {
-    var secret = new byte[32];
-    new SecureRandom().nextBytes(secret);
-    return secret;
-  }
 
   @RequestMapping(path = "/JWT/secret/gettoken", produces = MediaType.TEXT_HTML_VALUE)
   @ResponseBody
@@ -69,8 +66,11 @@ public class JWTSecretKeyEndpoint implements AssignmentEndpoint {
       return failed(this).feedback("jwt-invalid-token").build();
     }
     try {
-      Jwt jwt = Jwts.parser().setSigningKey(JWT_SECRET).parseClaimsJws(token);
-      Claims claims = (Claims) jwt.getBody();
+      var jws = Jwts.parser().setSigningKey(JWT_SECRET).parseClaimsJws(token);
+      if (!SignatureAlgorithm.HS256.getValue().equals(jws.getHeader().getAlgorithm())) {
+        return failed(this).feedback("jwt-invalid-token").build();
+      }
+      Claims claims = jws.getBody();
       if (!claims.keySet().containsAll(expectedClaims)) {
         return failed(this).feedback("jwt-secret-claims-missing").build();
       } else {
