@@ -98,4 +98,5 @@ public class StoredXssComments implements AssignmentEndpoint {
       return new Comment();
     }
   }
+
 }
