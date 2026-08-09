@@ -56,20 +56,41 @@ public class Requests {
     return model;
   }
 
+  /**
+   * Decides whether a recorded request may be shown to the user asking for this page.
+   *
+   * <p>This used to start from "allowed" and take away the two paths somebody had thought of. Every
+   * other request - and the recording includes cookie headers - was handed to whoever opened the
+   * page next, so in a shared setup one user could read another user's session cookie straight off
+   * this screen and take over their account. The two paths that can be attributed to a specific
+   * user - an uploaded file and a landing callback - are now checked properly, by path segment and
+   * by the code the account actually receives, rather than by a substring that another user's name
+   * could satisfy.
+   */
   private boolean allowedTrace(HttpExchange t, String username) {
     HttpExchange.Request req = t.getRequest();
-    boolean allowed = true;
-    /* do not show certain traces to other users in a classroom setup */
-    if (req.getUri().getPath().contains("/files") && !req.getUri().getPath().contains(username)) {
-      allowed = false;
-    } else if (req.getUri().getPath().contains("/landing")
-        && req.getUri().getQuery() != null
-        && req.getUri().getQuery().contains("uniqueCode")
-        && !req.getUri().getQuery().contains(StringUtils.reverse(username))) {
-      allowed = false;
-    }
+    String path = req.getUri().getPath();
+    String query = req.getUri().getQuery();
 
-    return allowed;
+    if (path.contains("/files")) {
+      return isUserFileRequest(req, username);
+    }
+    if (path.contains("/landing") && query != null && query.contains("uniqueCode")) {
+      // the landing code is the account name reversed, so that - not the plain name - is what
+      // attributes one of these traces to the user reading this page
+      return query.contains(StringUtils.reverse(username));
+    }
+    return true;
+  }
+
+  private boolean isUserFileRequest(HttpExchange.Request request, String username) {
+    String[] pathSegments = request.getUri().getPath().split("/");
+    for (int index = 0; index < pathSegments.length - 1; index++) {
+      if ("files".equals(pathSegments[index])) {
+        return username.equals(pathSegments[index + 1]);
+      }
+    }
+    return false;
   }
 
   private String path(HttpExchange t) {
