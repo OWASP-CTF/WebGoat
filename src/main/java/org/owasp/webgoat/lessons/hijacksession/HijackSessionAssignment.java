@@ -57,7 +57,10 @@ public class HijackSessionAssignment implements AssignmentEndpoint {
       authentication =
           provider.authenticate(
               Authentication.builder().name(username).credentials(password).build());
-      setCookie(response, authentication.getId());
+      // session material belongs to a caller who proved who they are, not to anyone who asks
+      if (authentication.isAuthenticated()) {
+        setCookie(response, authentication.getId());
+      }
     } else {
       authentication = provider.authenticate(Authentication.builder().id(cookieValue).build());
     }
