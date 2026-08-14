@@ -30,14 +30,36 @@ public class MissingFunctionACUsers {
 
   private final MissingAccessControlUserRepository userRepository;
 
+  @GetMapping(
+      path = {"access-control/users"},
+      consumes = "application/json")
+  @ResponseBody
+  public ResponseEntity<List<DisplayUser>> usersService(@CurrentUsername String username) {
+    var currentUser = userRepository.findByUsername(username);
+    if (currentUser == null || !currentUser.isAdmin()) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+    return ResponseEntity.ok(
+        userRepository.findAllUsers().stream()
+            .map(user -> new DisplayUser(user, PASSWORD_SALT_SIMPLE))
+            .collect(Collectors.toList()));
+  }
+
   @GetMapping(path = {"access-control/users"})
-  public ModelAndView listUsers() {
+  public ModelAndView listUsers(@CurrentUsername String username) {
+    var currentUser = userRepository.findByUsername(username);
+    if (currentUser == null || !currentUser.isAdmin()) {
+      ModelAndView model = new ModelAndView();
+      model.setViewName("list_users");
+      model.addObject("numUsers", 0);
+      model.addObject("allUsers", List.of());
+      return model;
+    }
 
     ModelAndView model = new ModelAndView();
     model.setViewName("list_users");
     List<User> allUsers = userRepository.findAllUsers();
     model.addObject("numUsers", allUsers.size());
-    // add display user objects in place of direct users
     List<DisplayUser> displayUsers = new ArrayList<>();
     for (User user : allUsers) {
       displayUsers.add(new DisplayUser(user, PASSWORD_SALT_SIMPLE));
@@ -45,17 +67,6 @@ public class MissingFunctionACUsers {
     model.addObject("allUsers", displayUsers);
 
     return model;
-  }
-
-  @GetMapping(
-      path = {"access-control/users"},
-      consumes = "application/json")
-  @ResponseBody
-  public ResponseEntity<List<DisplayUser>> usersService() {
-    return ResponseEntity.ok(
-        userRepository.findAllUsers().stream()
-            .map(user -> new DisplayUser(user, PASSWORD_SALT_SIMPLE))
-            .collect(Collectors.toList()));
   }
 
   @GetMapping(
@@ -78,18 +89,20 @@ public class MissingFunctionACUsers {
       consumes = "application/json",
       produces = "application/json")
   @ResponseBody
-  public User addUser(@RequestBody User newUser) {
+  public ResponseEntity<User> addUser(
+      @RequestBody User newUser, @CurrentUsername String username) {
+    var currentUser = userRepository.findByUsername(username);
+    if (currentUser == null || !currentUser.isAdmin()) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
     try {
+      // Never allow clients to self-assign admin via mass assignment.
+      newUser.setAdmin(false);
       userRepository.save(newUser);
-      return newUser;
+      return ResponseEntity.ok(newUser);
     } catch (Exception ex) {
       log.error("Error creating new User", ex);
-      return null;
+      return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
     }
-
-    // @RequestMapping(path = {"user/{username}","/"}, method = RequestMethod.DELETE, consumes =
-    // "application/json", produces = "application/json")
-    // TODO implement delete method with id param and authorization
-
   }
 }
