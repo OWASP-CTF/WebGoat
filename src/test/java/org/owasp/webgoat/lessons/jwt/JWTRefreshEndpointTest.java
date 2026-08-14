@@ -77,22 +77,22 @@ public class JWTRefreshEndpointTest extends LessonTest {
   }
 
   @Test
-  void solutionWithAlgNone() throws Exception {
+  void algNoneTokenShouldBeRejected() throws Exception {
     String tokenWithNoneAlgorithm =
         Jwts.builder()
             .setHeaderParam("alg", "none")
             .addClaims(Map.of("admin", "true", "user", "Tom"))
             .compact();
 
-    // Now checkout with the new token from Tom
+    // An unsigned "alg":"none" token must never be accepted as a valid token for Tom.
     mockMvc
         .perform(
             MockMvcRequestBuilders.post("/JWT/refresh/checkout")
                 .header("Authorization", "Bearer " + tokenWithNoneAlgorithm))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.lessonCompleted", is(true)))
+        .andExpect(jsonPath("$.lessonCompleted", is(false)))
         .andExpect(
-            jsonPath("$.feedback", CoreMatchers.is(messages.getMessage("jwt-refresh-alg-none"))));
+            jsonPath("$.feedback", CoreMatchers.is(messages.getMessage("jwt-invalid-token"))));
   }
 
   @Test

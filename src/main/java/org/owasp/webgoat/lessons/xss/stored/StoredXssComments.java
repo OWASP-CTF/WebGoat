@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.commons.text.StringEscapeUtils;
 import org.owasp.webgoat.container.CurrentUsername;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -80,10 +81,15 @@ public class StoredXssComments implements AssignmentEndpoint {
     comment.setDateTime(LocalDateTime.now().format(fmt));
     comment.setUser(username);
 
+    // Encode HTML entities so stored script payloads cannot execute in the browser.
+    if (comment.getText() != null) {
+      comment.setText(StringEscapeUtils.escapeHtml4(comment.getText()));
+    }
+
     comments.add(comment);
     userComments.put(username, comments);
 
-    if (comment.getText().contains(phoneHomeString)) {
+    if (comment.getText() != null && comment.getText().contains(phoneHomeString)) {
       return (success(this).feedback("xss-stored-comment-success").build());
     } else {
       return (failed(this).feedback("xss-stored-comment-failure").build());

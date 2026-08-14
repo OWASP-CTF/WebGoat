@@ -5,10 +5,10 @@
 package org.owasp.webgoat.lessons.xss;
 
 import static org.owasp.webgoat.container.assignments.AttackResultBuilder.failed;
-import static org.owasp.webgoat.container.assignments.AttackResultBuilder.success;
 
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import org.apache.commons.text.StringEscapeUtils;
 import org.owasp.webgoat.container.assignments.AssignmentEndpoint;
 import org.owasp.webgoat.container.assignments.AssignmentHints;
 import org.owasp.webgoat.container.assignments.AttackResult;
@@ -62,7 +62,7 @@ public class CrossSiteScriptingLesson5a implements AssignmentEndpoint {
     userSessionData.setValue("xss-reflected1-complete", "false");
     StringBuilder cart = new StringBuilder();
     cart.append("Thank you for shopping at WebGoat. <br />Your support is appreciated<hr />");
-    cart.append("<p>We have charged credit card:" + field1 + "<br />");
+    cart.append("<p>We have charged credit card:" + StringEscapeUtils.escapeHtml4(field1) + "<br />");
     cart.append("                             ------------------- <br />");
     cart.append("                               $" + totalSale);
 
@@ -71,19 +71,10 @@ public class CrossSiteScriptingLesson5a implements AssignmentEndpoint {
       userSessionData.setValue("xss-reflected1-complete", "false");
     }
 
+    // After encoding, script payloads in field1 cannot execute — treat as failed XSS attempt.
     if (XSS_PATTERN.test(field1)) {
-      userSessionData.setValue("xss-reflected-5a-complete", "true");
-      if (field1.toLowerCase().contains("console.log")) {
-        return success(this)
-            .feedback("xss-reflected-5a-success-console")
-            .output(cart.toString())
-            .build();
-      } else {
-        return success(this)
-            .feedback("xss-reflected-5a-success-alert")
-            .output(cart.toString())
-            .build();
-      }
+      userSessionData.setValue("xss-reflected-5a-complete", "false");
+      return failed(this).feedback("xss-reflected-5a-failure").output(cart.toString()).build();
     } else {
       userSessionData.setValue("xss-reflected1-complete", "false");
       return failed(this).feedback("xss-reflected-5a-failure").output(cart.toString()).build();
